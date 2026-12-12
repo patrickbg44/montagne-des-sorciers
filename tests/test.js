@@ -51,7 +51,7 @@ function play(wands, seed, god) {
   return report;
 }
 
-const all = E.WANDS.map((w) => w.id);
+const all = ['noisetier', 'braise', 'givre', 'foudre', 'ronce', 'tempete', 'ombre', 'phenix'];
 console.log('— Invincible, toutes les baguettes par groupes de trois');
 for (let i = 0; i < all.length; i += 3) {
   const wands = all.slice(i, i + 3);
@@ -121,4 +121,17 @@ console.log('— Grimoires et difficulté');
   assert(easy.boonChoices().some((c) => c.grimoire));
   console.log('ok,', Object.keys(E.POWERS).length, 'pouvoirs,', E.BOONS.length, 'dons');
 }
+console.log('— Chaque baguette');
+for (const w of E.WANDS) {
+  const g = new E.Game({ wands: [w.id], seed: 12 });
+  let casts = 0;
+  for (let i = 0; i < 30 * 5; i++) {
+    g.player.hp = g.player.maxHp;
+    g.update(1 / 30, { fwd: 0, strafe: 0, yaw: 0, pitch: 0, fire: true, power: i === 40 });
+    casts += g.events.filter((e) => e.type === 'cast').length;
+    g.events.length = 0;
+  }
+  assert(casts > 3 && g.player.powerCd[w.id] > 0, w.id);
+}
+console.log('ok,', E.WANDS.length, 'baguettes');
 console.log('Tout va bien.');

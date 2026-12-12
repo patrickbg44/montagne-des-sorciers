@@ -482,7 +482,7 @@
         s.push().translate(0, 2.95, -0.1).rotX(0.28);
         box(s, 3.8, 0.08, 1.7, { col: [0.2, 0.18, 0.4], mat: T.cloth, uv: 0.8 });
         s.pop();
-        E.WANDS.forEach((w, i) => {
+        E.WANDS.slice(0, 8).forEach((w, i) => {
           const px = -1.4 + i * 0.4;
           s.limb([px, 1.07, 0.36], [px + 0.12, 1.09, -0.3], 0.025, 0.012, 6, { col: w.wood, mat: T.bark });
           s.ellipsoid([px + 0.125, 1.095, -0.33], [0.035, 0.035, 0.035], 7, 5, { col: w.color, mat: 14, emit: 3 });

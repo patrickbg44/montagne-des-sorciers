@@ -145,3 +145,11 @@ body.touch #hint { bottom: 8px; }
 @media (max-width: 640px) {
   body.touch #boss { top: 112px; width: 82%; }
 }
+
+textarea { width: 100%; resize: none; font: 12px monospace; background: #241b26; color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 6px; user-select: text; word-break: break-all; }
+#options { overflow: auto; }
+
+@media (min-width: 641px) and (max-width: 820px) {
+  .side.wide { width: 56%; padding-left: 14px; padding-right: 14px; }
+  #wand-card { width: calc(44% - 24px); right: 10px; }
+}

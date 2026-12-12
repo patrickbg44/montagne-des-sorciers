@@ -9,31 +9,31 @@
       desc: 'La première baguette de tout apprenti. Fidèle et précise.',
       attack: { kind: 'bolt', name: 'Trait arcanique', dmg: 15, rate: 0.26, mana: 3.5, speed: 55 },
       power: { id: 'nova', name: 'Onde arcanique', cd: 7, mana: 18, desc: 'Repousse et blesse tout ce qui t’entoure.' } },
-    { id: 'braise', name: 'Baguette de braise', price: 70, color: [1, 0.38, 0.06], wood: [0.09, 0.03, 0.018], gem: 'rubis',
+    { id: 'braise', name: 'Baguette de braise', price: 300, color: [1, 0.38, 0.06], wood: [0.09, 0.03, 0.018], gem: 'rubis',
       desc: 'Bois calciné au cœur encore rouge. Ses boules de feu explosent et brûlent.',
       attack: { kind: 'fireball', name: 'Boule de feu', dmg: 26, rate: 0.55, mana: 8, speed: 32, splash: 2.6, burn: 6 },
       power: { id: 'meteor', name: 'Météore', cd: 10, mana: 28, desc: 'Une pierre en feu s’écrase là où tu vises.' } },
-    { id: 'givre', name: 'Baguette de givre', price: 90, color: [0.55, 0.92, 1], wood: [0.38, 0.46, 0.55], gem: 'diamant',
+    { id: 'givre', name: 'Baguette de givre', price: 400, color: [0.55, 0.92, 1], wood: [0.38, 0.46, 0.55], gem: 'diamant',
       desc: 'Taillée dans un bois blanc gelé. Ralentit puis fige les ennemis.',
       attack: { kind: 'shards', name: 'Éclats de glace', dmg: 9, count: 3, spread: 0.035, rate: 0.4, mana: 5.5, speed: 48, slow: 1.6 },
       power: { id: 'freeze', name: 'Prison de givre', cd: 10, mana: 24, desc: 'Fige sur place tous les ennemis proches.' } },
-    { id: 'foudre', name: 'Baguette d’orage', price: 150, color: [0.72, 0.6, 1], wood: [0.05, 0.05, 0.07], gem: 'améthyste',
+    { id: 'foudre', name: 'Baguette d’orage', price: 650, color: [0.72, 0.6, 1], wood: [0.05, 0.05, 0.07], gem: 'améthyste',
       desc: 'Frappée trois fois par la foudre. L’éclair saute d’un ennemi à l’autre.',
       attack: { kind: 'lightning', name: 'Arc électrique', dmg: 9, rate: 0.16, mana: 2.6, range: 34, chain: 2 },
       power: { id: 'storm', name: 'Orage', cd: 12, mana: 32, desc: 'La foudre tombe sur chaque ennemi autour de toi.' } },
-    { id: 'ronce', name: 'Baguette de ronce', price: 180, color: [0.4, 1, 0.3], wood: [0.07, 0.1, 0.03], gem: 'émeraude',
+    { id: 'ronce', name: 'Baguette de ronce', price: 800, color: [0.4, 1, 0.3], wood: [0.07, 0.1, 0.03], gem: 'émeraude',
       desc: 'Une branche vivante. Ses spores empoisonnent ; son pouvoir te soigne.',
       attack: { kind: 'spore', name: 'Spore venimeuse', dmg: 12, rate: 0.34, mana: 4.5, speed: 30, splash: 1.6, poison: 9 },
       power: { id: 'bloom', name: 'Sève de vie', cd: 14, mana: 26, desc: 'Rend 35 points de vie et entrave les ennemis.' } },
-    { id: 'tempete', name: 'Baguette des vents', price: 220, color: [0.75, 1, 0.92], wood: [0.45, 0.36, 0.22], gem: 'opale',
+    { id: 'tempete', name: 'Baguette des vents', price: 1000, color: [0.75, 1, 0.92], wood: [0.45, 0.36, 0.22], gem: 'opale',
       desc: 'Plume de griffon dans du frêne. Une rafale qui balaie tout à courte portée.',
       attack: { kind: 'gust', name: 'Rafale', dmg: 8, count: 7, spread: 0.1, rate: 0.62, mana: 7.5, speed: 44, push: 5 },
       power: { id: 'tornado', name: 'Tornade', cd: 11, mana: 26, desc: 'Un tourbillon qui aspire et broie les ennemis.' } },
-    { id: 'ombre', name: 'Baguette d’ombre', price: 300, color: [0.7, 0.18, 1], wood: [0.018, 0.012, 0.025], gem: 'obsidienne',
+    { id: 'ombre', name: 'Baguette d’ombre', price: 1400, color: [0.7, 0.18, 1], wood: [0.018, 0.012, 0.025], gem: 'obsidienne',
       desc: 'Os noir et crin de cauchemar. Transperce et vole la vie.',
       attack: { kind: 'lance', name: 'Lance d’ombre', dmg: 38, rate: 0.62, mana: 9, speed: 75, pierce: true, steal: 0.08 },
       power: { id: 'blink', name: 'Pas de l’ombre', cd: 4.5, mana: 14, desc: 'Téléportation en avant qui lacère tout sur son passage.' } },
-    { id: 'phenix', name: 'Baguette du phénix', price: 450, color: [1, 0.78, 0.22], wood: [0.35, 0.13, 0.04], gem: 'topaze',
+    { id: 'phenix', name: 'Baguette du phénix', price: 2000, color: [1, 0.78, 0.22], wood: [0.35, 0.13, 0.04], gem: 'topaze',
       desc: 'Une vraie plume de phénix. Ses oiseaux de feu poursuivent leur proie.',
       attack: { kind: 'bird', name: 'Oiseaux de feu', dmg: 17, rate: 0.22, mana: 4, speed: 30, homing: 5, burn: 4 },
       power: { id: 'aegis', name: 'Égide du phénix', cd: 16, mana: 30, desc: 'Un bouclier ardent qui absorbe les coups et brûle les proches.' } },
@@ -82,6 +82,35 @@
   ];
   const POWERS = {};
   for (const p of [...WANDS.map((w) => w.power), ...GRIMOIRES]) POWERS[p.id] = p;
+  const bolt = (name, dmg, rate, mana, more) => ({ kind: 'bolt', name, dmg, rate, mana, speed: 55, ...more });
+  const fire = (name, dmg, rate, mana, splash, more) => ({ kind: 'fireball', name, dmg, rate, mana, speed: 32, splash, ...more });
+  const ice = (name, dmg, count, rate, mana, more) => ({ kind: 'shards', name, dmg, count, spread: 0.04, rate, mana, speed: 48, ...more });
+  const arc = (name, dmg, rate, mana, chain) => ({ kind: 'lightning', name, dmg, rate, mana, range: 36, chain });
+  const spore = (name, dmg, rate, mana, splash, poison) => ({ kind: 'spore', name, dmg, rate, mana, speed: 32, splash, poison });
+  const gust = (name, dmg, count, rate, mana, push) => ({ kind: 'gust', name, dmg, count, spread: 0.11, rate, mana, speed: 44, push });
+  const lance = (name, dmg, rate, mana, steal) => ({ kind: 'lance', name, dmg, rate, mana, speed: 75, pierce: true, steal });
+  const bird = (name, dmg, rate, mana, burn) => ({ kind: 'bird', name, dmg, rate, mana, speed: 30, homing: 5, burn });
+  // identifiant, nom, prix, couleur, bois, attaque, pouvoir, description
+  for (const [id, name, price, color, wood, attack, power, desc] of [
+    ['sureau', 'Baguette de sureau', 500, [0.9, 0.9, 1], [0.3, 0.26, 0.2], bolt('Trait lunaire', 19, 0.22, 3.6), 'lances', 'Vive et pâle comme la lune.'],
+    ['corail', 'Baguette de corail', 700, [1, 0.45, 0.55], [0.4, 0.12, 0.12], spore('Bulle corrosive', 16, 0.3, 4.6, 2.2, 10), 'drain', 'Tirée des abysses, elle ronge ce qu’elle touche.'],
+    ['ambre', 'Baguette d’ambre', 900, [1, 0.65, 0.1], [0.28, 0.14, 0.03], fire('Résine ardente', 32, 0.55, 8.5, 3, { burn: 7 }), 'soleil', 'Un soleil ancien dort dans sa résine.'],
+    ['cristal', 'Baguette de cristal', 1200, [0.6, 1, 1], [0.5, 0.6, 0.65], ice('Prismes', 10, 5, 0.42, 6, { slow: 1.2 }), 'temps', 'Elle découpe la lumière, et parfois le temps.'],
+    ['fer', 'Baguette de fer froid', 1500, [0.55, 0.65, 0.8], [0.12, 0.13, 0.15], lance('Carreau de fer', 48, 0.6, 9.5, 0), 'nova', 'Lourde, brutale, sans fioritures.'],
+    ['nuage', 'Baguette des nuées', 1800, [0.75, 0.8, 1], [0.35, 0.36, 0.42], arc('Éclair d’altitude', 11, 0.15, 2.7, 3), 'cyclones', 'Elle sent l’orage avant le ciel.'],
+    ['venin', 'Baguette de vipère', 2200, [0.6, 1, 0.1], [0.05, 0.08, 0.02], spore('Crachat de vipère', 18, 0.28, 4.8, 2, 16), 'trou', 'Son venin ne pardonne pas.'],
+    ['lave', 'Baguette de lave', 2600, [1, 0.25, 0.03], [0.05, 0.015, 0.01], fire('Bombe de lave', 46, 0.7, 11, 3.6, { burn: 10 }), 'pluie', 'Encore liquide par endroits.'],
+    ['aurore', 'Baguette d’aurore', 3000, [0.5, 1, 0.75], [0.3, 0.4, 0.38], bolt('Ruban d’aurore', 17, 0.14, 2.8), 'aegis', 'Cueillie dans le ciel du nord.'],
+    ['blizzard', 'Baguette du blizzard', 3400, [0.7, 0.95, 1], [0.55, 0.62, 0.72], ice('Grêle', 11, 7, 0.5, 8, { slow: 2 }), 'cyclones', 'Une tempête blanche à portée de main.'],
+    ['corbeau', 'Baguette du corbeau', 3800, [0.45, 0.3, 0.9], [0.02, 0.02, 0.03], bird('Corbeaux spectraux', 24, 0.22, 4.4, 0), 'drain', 'Ses oiseaux noirs n’oublient aucun visage.'],
+    ['titan', 'Baguette du titan', 4300, [1, 0.8, 0.45], [0.22, 0.17, 0.12], gust('Poing de pierre', 13, 9, 0.6, 9, 8), 'soleil', 'Taillée pour une main de géant.'],
+    ['sang', 'Baguette écarlate', 4800, [1, 0.08, 0.15], [0.12, 0.01, 0.015], lance('Lance de sang', 52, 0.55, 10, 0.14), 'drain', 'Elle boit autant que tu frappes.'],
+    ['foudre2', 'Baguette du tonnerre', 5500, [0.85, 0.75, 1], [0.04, 0.035, 0.07], arc('Foudre divine', 15, 0.14, 3, 5), 'storm', 'La colère du sommet.'],
+    ['astre', 'Baguette des astres', 6500, [1, 0.95, 0.7], [0.1, 0.09, 0.2], bird('Étoiles filantes', 30, 0.18, 4.6, 5), 'pluie', 'Le ciel tout entier obéit.'],
+    ['dragon', 'Baguette d’Ignarok', 9000, [1, 0.35, 0.02], [0.08, 0.02, 0.015], fire('Souffle du dragon', 58, 0.45, 10, 4, { burn: 14 }), 'soleil', 'Un croc de dragon. La plus puissante de la montagne.'],
+  ]) WANDS.push({ id, name, price, color, wood, desc, attack, power: POWERS[power] });
+  WANDS.sort((a, b) => a.price - b.price);
+
   const boonById = (id) => (id.startsWith('g:')
     ? { id, name: 'Grimoire : ' + POWERS[id.slice(2)].name, icon: '✠', desc: POWERS[id.slice(2)].desc + ' Remplace le pouvoir de la baguette en main.', grimoire: id.slice(2) }
     : BOONS.find((b) => b.id === id));

@@ -10,8 +10,41 @@
     crystals: 100, owned: ['noisetier'], equipped: ['noisetier'], best: 0, wins: 0,
     sens: 1, volume: 0.7, music: 0.5, quality: 'haute',
   };
-  try { Object.assign(meta, JSON.parse(localStorage.getItem(SAVE)) || {}); } catch (e) { /* sauvegarde illisible */ }
-  const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(meta)); } catch (e) { /* stockage refusé */ } };
+  // Deux exemplaires : si le premier est illisible, on reprend le second
+  const BACKUP = SAVE + '-secours';
+  for (const key of [SAVE, BACKUP]) {
+    try {
+      const data = JSON.parse(localStorage.getItem(key));
+      if (data) { Object.assign(meta, data); break; }
+    } catch (e) { /* sauvegarde illisible */ }
+  }
+  const save = () => {
+    try {
+      const text = JSON.stringify(meta);
+      localStorage.setItem(SAVE, text);
+      localStorage.setItem(BACKUP, text);
+    } catch (e) { /* stockage refusé */ }
+  };
+  // Demande au navigateur de ne pas effacer la progression pour faire de la place
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+  /* Code de sauvegarde : pour passer sa progression d'un appareil à l'autre */
+  const makeCode = () => 'MDS1:' + btoa(unescape(encodeURIComponent(JSON.stringify({ meta, adventure }))));
+  function loadCode(code) {
+    try {
+      const data = JSON.parse(decodeURIComponent(escape(atob(code.trim().replace(/^MDS1:/, '')))));
+      const m = data.meta, known = (id) => E.WANDS.some((w) => w.id === id);
+      if (!m || !Number.isFinite(m.crystals) || !Array.isArray(m.owned) || !Array.isArray(m.equipped)) return false;
+      m.owned = m.owned.filter(known);
+      m.equipped = m.equipped.filter(known).slice(0, 3);
+      if (!m.equipped.length) return false;
+      Object.assign(meta, m);
+      save();
+      if (data.adventure) { adventure = data.adventure; writeAdventure(); }
+      else localStorage.removeItem(RUN);
+      return true;
+    } catch (e) { return false; }
+  }
 
   // L'aventure en cours, gardée à part pour pouvoir la reprendre
   const RUN = SAVE + '-aventure';
@@ -346,6 +379,26 @@
     if ((act === 'abandon' || (act === 'run' && adventure)) && !b.dataset.armed) {
       b.dataset.armed = b.textContent;
       b.textContent = 'Confirmer : l’aventure sera perdue';
+      return;
+    }
+    if (act === 'copy-code') {
+      const box = $('save-code');
+      box.value = makeCode();
+      box.select();
+      const done = () => { $('save-note').textContent = 'Code copié. Garde-le ou colle-le sur ton autre appareil.'; };
+      const manual = () => { $('save-note').textContent = 'Copie le code affiché ci-dessus.'; };
+      if (navigator.clipboard) navigator.clipboard.writeText(box.value).then(done, manual);
+      else manual();
+      return;
+    }
+    if (act === 'load-code') {
+      if (!b.dataset.armed) {
+        b.dataset.armed = b.textContent;
+        b.textContent = 'Confirmer : la progression ici sera remplacée';
+        return;
+      }
+      if (loadCode($('save-code').value)) location.reload();
+      else $('save-note').textContent = 'Ce code n’est pas valide.';
       return;
     }
     if (act === 'run') startRun();
