@@ -1,0 +1,8 @@
+# Fichiers générés par « node build.js »
+dist/
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+# Réglages locaux de Claude
+.claude/settings.local.json

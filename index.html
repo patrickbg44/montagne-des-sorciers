@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La Montagne des Sorciers</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23100c14'/%3E%3Cpath d='M4 54 26 18 38 36 45 27 60 54Z' fill='%23c9a45c'/%3E%3Ccircle cx='27' cy='11' r='5' fill='%23ff7a2a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="game" aria-label="Zone de jeu"></canvas>
+<canvas id="overlay" aria-hidden="true"></canvas>
+
+<div id="hud" hidden>
+  <div id="place"></div>
+  <div id="purse"><span class="gold" id="gold"></span><span class="soul" id="souls"></span></div>
+  <div id="boss" hidden><span id="boss-name"></span><div class="bar"><i id="boss-fill"></i></div></div>
+  <div id="vitals">
+    <div class="bar hp"><i id="hp-fill"></i><u id="shield-fill"></u><b id="hp-num"></b></div>
+    <div class="bar mana"><i id="mana-fill"></i><b id="mana-num"></b></div>
+    <div id="dashes"></div>
+  </div>
+  <div id="belt"></div>
+  <div id="boon-list"></div>
+  <div id="announce"></div>
+  <div id="hint"></div>
+</div>
+
+<section id="menu" class="screen" hidden>
+  <div class="side">
+    <p class="kicker">Roguelite de magie</p>
+    <h1>La Montagne<br>des Sorciers</h1>
+    <p class="lead">Quatre étages, trois gardiens. Tout en haut, le dragon Ignarok dort sur son trésor.</p>
+    <p class="purse-line"><span class="soul" id="menu-souls"></span><span id="menu-best"></span></p>
+    <button class="big" data-act="run">Gravir la montagne</button>
+    <button data-act="shop">Boutique de baguettes</button>
+    <button data-act="help">Commandes</button>
+    <button data-act="options">Options</button>
+    <p class="equipped" id="menu-wands"></p>
+    <p class="equipped" id="menu-note" hidden>Mode allégé : aucune carte graphique détectée, image simplifiée.</p>
+  </div>
+</section>
+
+<section id="shop" class="screen" hidden>
+  <div class="side wide">
+    <header><h2>Boutique de baguettes</h2><span class="soul" id="shop-souls"></span></header>
+    <p class="lead">Les cristaux d’âme se gagnent en combattant et restent même après la mort. Tu peux porter trois baguettes.</p>
+    <div id="wand-list"></div>
+    <button data-act="back">Retour au camp</button>
+  </div>
+  <div id="wand-card"></div>
+</section>
+
+<section id="help" class="screen dim" hidden>
+  <div class="box">
+    <h2>Commandes</h2>
+    <table>
+      <tr><th>Se déplacer</th><td>Z Q S D</td></tr>
+      <tr><th>Viser</th><td>souris (ou flèches)</td></tr>
+      <tr><th>Lancer un sort</th><td>clic gauche</td></tr>
+      <tr><th>Pouvoir de la baguette</th><td>clic droit ou E</td></tr>
+      <tr><th>Sauter, double saut</th><td>Espace</td></tr>
+      <tr><th>Esquiver</th><td>Maj</td></tr>
+      <tr><th>Changer de baguette</th><td>1, 2, 3 ou molette</td></tr>
+      <tr><th>Pause</th><td>P ou Échap</td></tr>
+    </table>
+    <p class="lead">Les cercles de runes au sol annoncent un coup : sors-en. L’onde de choc se saute. Les gros rochers protègent du souffle du dragon.</p>
+    <button class="big" data-act="back">Compris</button>
+  </div>
+</section>
+
+<section id="options" class="screen dim" hidden>
+  <div class="box">
+    <h2>Options</h2>
+    <label>Sensibilité <input type="range" id="opt-sens" min="0.3" max="2.5" step="0.1"></label>
+    <label>Volume <input type="range" id="opt-volume" min="0" max="1" step="0.05"></label>
+    <label>Musique <input type="range" id="opt-music" min="0" max="1" step="0.05"></label>
+    <label>Image
+      <select id="opt-quality">
+        <option value="basse">Fluide</option>
+        <option value="moyenne">Moyenne</option>
+        <option value="haute">Haute</option>
+        <option value="ultra">Ultra</option>
+      </select>
+    </label>
+    <button class="big" data-act="back">Valider</button>
+  </div>
+</section>
+
+<section id="pause" class="screen dim" hidden>
+  <div class="box">
+    <h2>Pause</h2>
+    <button class="big" data-act="resume">Reprendre</button>
+    <button data-act="help">Commandes</button>
+    <button data-act="options">Options</button>
+    <button data-act="abandon">Redescendre au camp</button>
+  </div>
+</section>
+
+<section id="boon" class="screen dim" hidden>
+  <div class="box wide">
+    <h2>Un don de la montagne</h2>
+    <p class="lead">Choisis-en un. Il te suit jusqu’à la fin de l’ascension.</p>
+    <div id="boon-cards"></div>
+    <button data-act="skip">Aucun (+25 vie)</button>
+  </div>
+</section>
+
+<section id="merchant" class="screen dim" hidden>
+  <div class="box wide">
+    <h2>Le marchand du col</h2>
+    <p class="lead">Ton or ne redescendra pas avec toi. <span class="gold" id="merchant-gold"></span></p>
+    <div id="merchant-cards"></div>
+    <button class="big" data-act="climb">Continuer l’ascension</button>
+  </div>
+</section>
+
+<section id="end" class="screen dim" hidden>
+  <div class="box">
+    <h2 id="end-title"></h2>
+    <p class="lead" id="end-text"></p>
+    <ul id="end-stats"></ul>
+    <button class="big" data-act="run">Nouvelle ascension</button>
+    <button data-act="shop">Boutique de baguettes</button>
+    <button data-act="camp">Retour au camp</button>
+  </div>
+</section>
+
+<section id="loading" class="screen">
+  <h1>La Montagne des Sorciers</h1>
+  <div class="loadbar"><i id="load-fill"></i></div>
+  <p id="load-text">On taille la pierre…</p>
+</section>
+
+<noscript>Ce jeu a besoin de JavaScript.</noscript>
+
+<script src="js/core.js"></script>
+<script src="js/skin.js"></script>
+<script src="js/data.js"></script>
+<script src="js/world.js"></script>
+<script src="js/game.js"></script>
+<script src="js/shaders.js"></script>
+<script src="js/textures.js"></script>
+<script src="js/meshes.js"></script>
+<script src="js/renderer.js"></script>
+<script src="js/view.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+# Déploiement automatique sur Render (site statique, gratuit)
+services:
+  - type: web
+    name: montagne-des-sorciers
+    runtime: static
+    buildCommand: node build.js
+    staticPublishPath: dist
+    headers:
+      - path: /*
+        name: Cache-Control
+        value: no-cache
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
