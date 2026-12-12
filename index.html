@@ -2,7 +2,9 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>La Montagne des Sorciers</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23100c14'/%3E%3Cpath d='M4 54 26 18 38 36 45 27 60 54Z' fill='%23c9a45c'/%3E%3Ccircle cx='27' cy='11' r='5' fill='%23ff7a2a'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
@@ -26,11 +28,21 @@
   <div id="hint"></div>
 </div>
 
+<div id="touch" hidden>
+  <div id="stick" hidden><i></i></div>
+  <button type="button" data-touch="pause" aria-label="Pause">II</button>
+  <button type="button" data-touch="fire">Tir</button>
+  <button type="button" data-touch="power">Pouvoir</button>
+  <button type="button" data-touch="jump">Saut</button>
+  <button type="button" data-touch="dash">Esquive</button>
+  <button type="button" data-touch="swap">Baguette</button>
+</div>
+
 <section id="menu" class="screen" hidden>
   <div class="side">
     <p class="kicker">Roguelite de magie</p>
     <h1>La Montagne<br>des Sorciers</h1>
-    <p class="lead">Quatre étages, trois gardiens. Tout en haut, le dragon Ignarok dort sur son trésor.</p>
+    <p class="lead">Quatre étages, vingt-cinq combats, trois gardiens. Tout en haut, le dragon Ignarok dort sur son trésor.</p>
     <p class="purse-line"><span class="soul" id="menu-souls"></span><span id="menu-best"></span></p>
     <p class="equipped" id="menu-resume" hidden></p>
     <button class="big" data-act="continue" id="menu-continue" hidden>Reprendre l’aventure</button>
@@ -39,6 +51,7 @@
     <button data-act="help">Commandes</button>
     <button data-act="options">Options</button>
     <p class="equipped" id="menu-wands"></p>
+    <p class="equipped" id="menu-tier"></p>
     <p class="equipped" id="menu-note" hidden>Mode allégé : aucune carte graphique détectée, image simplifiée.</p>
   </div>
 </section>
@@ -65,6 +78,10 @@
       <tr><th>Esquiver</th><td>Maj</td></tr>
       <tr><th>Changer de baguette</th><td>1, 2, 3 ou molette</td></tr>
       <tr><th>Pause</th><td>P ou Échap</td></tr>
+    </table>
+    <table>
+      <tr><th>Manette</th><td>sticks : marcher et viser · RT : tir · LT ou X : pouvoir · A : saut · B : esquive · Y, LB, RB : baguette · Start : pause</td></tr>
+      <tr><th>Téléphone</th><td>pouce gauche : marcher · glisser à droite : viser · boutons à l’écran</td></tr>
     </table>
     <p class="lead">Les cercles de runes au sol annoncent un coup : sors-en. L’onde de choc se saute. Les gros rochers protègent du souffle du dragon.</p>
     <button class="big" data-act="back">Compris</button>
@@ -112,7 +129,7 @@
 
 <section id="merchant" class="screen dim" hidden>
   <div class="box wide">
-    <h2>Le marchand du col</h2>
+    <h2>Le marchand de la montagne</h2>
     <p class="lead">Ton or ne redescendra pas avec toi. <span class="gold" id="merchant-gold"></span></p>
     <div id="merchant-cards"></div>
     <button class="big" data-act="climb">Continuer l’ascension</button>
@@ -151,6 +168,7 @@
 <script src="js/view.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/controls.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

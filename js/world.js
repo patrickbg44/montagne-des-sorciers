@@ -5,7 +5,7 @@
   const { clamp, lerp, smooth, rng } = E;
   const TAU = Math.PI * 2;
   const T = E.TEX;
-  const RADIUS = 26;
+  const RADIUS = 38, CAMP_RADIUS = 26;
 
   const hash = (x, z, s) => {
     let h = (Math.imul(x, 374761393) + Math.imul(z, 668265263) + Math.imul(s | 0, 2246822519)) | 0;
@@ -21,7 +21,7 @@
   };
   const fbm = (x, z, s) => vnoise(x, z, s) * 0.55 + vnoise(x * 2.1, z * 2.1, s + 1) * 0.3 + vnoise(x * 4.3, z * 4.3, s + 2) * 0.15;
 
-  function heightFn(kind, seed) {
+  function heightFn(kind, seed, RADIUS) {
     return (x, z) => {
       const r = Math.hypot(x, z);
       let h = (fbm(x * 0.09, z * 0.09, seed) - 0.5) * (kind === 'ruines' || kind === 'camp' ? 0.5 : kind === 'sommet' ? 0.9 : 1.5);
@@ -36,7 +36,7 @@
         const ridge = 1 - Math.abs(2 * fbm(x * 0.17, z * 0.17, seed + 11) - 1);
         h += smooth(RADIUS + 0.5, RADIUS + 9, r) * ridge * ridge * ridge * 5.5;
         // Le versant continue de monter vers le nord
-        h += smooth(RADIUS, 60, -z) * 9;
+        h += smooth(RADIUS, RADIUS + 34, -z) * 9;
       }
       return h;
     };
@@ -247,14 +247,14 @@
   }
 
   function terrain(m, arena, kind, seed) {
-    const h = arena.height, size = kind === 'sommet' ? 46 : 66, step = E.World.lite ? 2 : 1.1;
+    const h = arena.height, k = arena.radius / CAMP_RADIUS, size = Math.round((kind === 'sommet' ? 46 : 66) * k), step = (E.World.lite ? 2 : 1.1) * k;
     const n = Math.ceil((size * 2) / step);
     const vert = (i, j) => {
       const x = -size + i * step, z = -size + j * step, e = 0.4;
       const nx = h(x - e, z) - h(x + e, z), ny = 2 * e, nz = h(x, z - e) - h(x, z + e), l = Math.hypot(nx, ny, nz);
       // Sentier qui serpente vers le haut, ou place dallée
       let path = 0;
-      if (kind === 'ruines') path = 1 - smooth(10, 14, Math.hypot(x, z));
+      if (kind === 'ruines') path = 1 - smooth(10 * k, 14 * k, Math.hypot(x, z));
       else if (kind === 'sommet') path = smooth(0.45, 0.62, fbm(x * 0.1, z * 0.1, seed + 9)) * 0.9;
       else if (kind === 'col') path = smooth(0.58, 0.7, fbm(x * 0.08, z * 0.08, seed + 9));
       else path = 1 - smooth(1.6, 3.4, Math.abs(x - Math.sin(z * 0.13) * 5 - (fbm(z * 0.2, 1, seed) - 0.5) * 3));
@@ -302,16 +302,19 @@
   function build(zone, seed, room = 0) {
     const kind = zone.id;
     const R = rng(seed * 131 + room * 17 + 3);
-    const height = heightFn(kind, seed % 1000);
-    const arena = { kind, radius: RADIUS, height, obstacles: [], fires: [], lights: [], atmo: zone.atmo, id: kind };
+    const radius = kind === 'camp' ? CAMP_RADIUS : RADIUS;
+    const k = radius / CAMP_RADIUS, more = (n) => Math.round(n * k);
+    const height = heightFn(kind, seed % 1000, radius);
+    const arena = { kind, radius, height, obstacles: [], fires: [], lights: [], atmo: zone.atmo, id: kind };
     const m = new Mesh();
     terrain(m, arena, kind, seed % 1000);
-    const free = (x, z, r) => Math.hypot(x, z - 16) > 6 && Math.hypot(x, z) > 4 && arena.obstacles.every((o) => Math.hypot(o.x - x, o.z - z) > o.r + r + 1.6);
+    const free = (x, z, r) => Math.hypot(x, z - 16 * k) > 6 && Math.hypot(x, z) > 4 && arena.obstacles.every((o) => Math.hypot(o.x - x, o.z - z) > o.r + r + 1.6);
     const spot = (min, max) => {
-      const a = R() * TAU, d = Math.sqrt(R.range(min * min, max * max));
+      const a = R() * TAU, d = Math.sqrt(R.range(min * min, max * max)) * k;
       return [Math.cos(a) * d, Math.sin(a) * d];
     };
     const scatter = (count, min, max, r, fn) => {
+      count = more(more(count));
       for (let i = 0, tries = 0; i < count && tries < count * 8; tries++) {
         const [x, z] = spot(min, max);
         if (r && !free(x, z, r)) continue;
@@ -326,24 +329,24 @@
       const inner = kind === 'camp' ? 0 : 9;
       scatter(inner, 7, 22, 0.55, (x, z, y) => pine(m, R, x, y, z, R.range(8, 12), false, 0.4));
       // La forêt tout autour
-      for (let i = 0; i < (E.World.lite ? 46 : 130); i++) {
+      for (let i = 0; i < more(E.World.lite ? 46 : 130); i++) {
         const [x, z] = spot(25, 48);
         if (kind === 'camp' && z < -20 && z > -30 && Math.abs(x) < 10) continue;
         pine(m, R, x, height(x, z), z, R.range(6, 12), false);
       }
       scatter(kind === 'camp' ? 4 : 7, 8, 23, 1.2, (x, z, y) => rock(m, R, x, y + 0.2, z, R.range(1, 1.6), R.range(0.7, 1.3), R.range(1, 1.6), stone([0.9, 0.95, 0.9])));
-      for (let i = 0; i < (E.World.lite ? 300 : 6500); i++) {
+      for (let i = 0; i < more(E.World.lite ? 300 : 6500); i++) {
         const [x, z] = spot(1, 33);
         const path = Math.abs(x - Math.sin(z * 0.13) * 5);
         if (path < 2.6) continue;
         grass(m, R, x, height(x, z), z, R.range(0.11, 0.33), R() > 0.85 ? [0.3, 0.22, 0.07] : [0.1, 0.19, 0.045]);
       }
-      for (let i = 0; i < (E.World.lite ? 24 : 150); i++) {
+      for (let i = 0; i < more(E.World.lite ? 24 : 150); i++) {
         const [x, z] = spot(8, 31);
         if (Math.abs(x - Math.sin(z * 0.13) * 5) < 3) continue;
         fern(m, R, x, height(x, z), z, R.range(0.45, 0.95));
       }
-      for (let i = 0; i < (E.World.lite ? 20 : 70); i++) {
+      for (let i = 0; i < more(E.World.lite ? 20 : 70); i++) {
         const [x, z] = spot(26.5, 36), big = R.range(0.6, 2.4);
         rock(m, R, x, height(x, z), z, big, big * R.range(0.6, 1.2), big, stone([0.85, 0.88, 0.85]));
       }
@@ -353,7 +356,7 @@
     }
     if (kind === 'col') {
       scatter(6, 8, 22, 0.55, (x, z, y) => pine(m, R, x, y, z, R.range(7, 10), true, 0.42));
-      for (let i = 0; i < (E.World.lite ? 26 : 60); i++) {
+      for (let i = 0; i < more(E.World.lite ? 26 : 60); i++) {
         const [x, z] = spot(27, 44);
         pine(m, R, x, height(x, z), z, R.range(5, 9), true);
       }
@@ -362,20 +365,20 @@
         crystal(m, R, x, y, z, R.range(1.6, 3), [0.25, 0.65, 1]);
         arena.lights.push({ x, y: y + 1.4, z, r: 1.2, g: 3.4, b: 6, radius: 9 });
       });
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0; i < more(40); i++) {
         const [x, z] = spot(25, 36);
         rock(m, R, x, height(x, z), z, R.range(1.5, 3.5), R.range(1, 3.5), R.range(1.5, 3.5), { col: [0.85, 0.9, 1], mat: 20 });
       }
     }
     if (kind === 'ruines') {
       for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * TAU + 0.31, x = Math.cos(a) * 14, z = Math.sin(a) * 14, broken = R() > 0.55;
+        const a = (i / 10) * TAU + 0.31, x = Math.cos(a) * 14 * k, z = Math.sin(a) * 14 * k, broken = R() > 0.55;
         if (!free(x, z, 0.7)) continue;
         column(m, R, x, height(x, z), z, broken ? R.range(1.8, 3.4) : 6.2, broken);
         arena.obstacles.push({ x, z, r: 0.75, h: broken ? 3 : 7 });
       }
       // Arches de l'ancienne académie
-      for (const [ax, az, ry] of [[0, -23, 0], [-23, 0, Math.PI / 2], [23, 0, Math.PI / 2]]) {
+      for (const [ax, az, ry] of [[0, -23 * k, 0], [-23 * k, 0, Math.PI / 2], [23 * k, 0, Math.PI / 2]]) {
         const y = height(ax, az);
         m.solid((s) => {
           s.push().translate(ax, y, az).rotY(ry);
@@ -394,11 +397,11 @@
         });
         for (const side of [-4, 4]) arena.obstacles.push({ x: ax + Math.cos(ry) * side, z: az - Math.sin(ry) * side, r: 1.1, h: 8 });
       }
-      for (const [x, z] of [[-9, -9], [9, -9], [-9, 9], [9, 9]]) {
+      for (const [x, z] of [[-9 * k, -9 * k], [9 * k, -9 * k], [-9 * k, 9 * k], [9 * k, 9 * k]]) {
         brazier(m, arena, x, height(x, z), z, [1, 0.45, 0.12]);
         arena.obstacles.push({ x, z, r: 0.45, h: 1.4 });
       }
-      for (let i = 0; i < 46; i++) {
+      for (let i = 0; i < more(46); i++) {
         const [x, z] = spot(24, 37), y = height(x, z);
         if (R() > 0.55) column(m, R, x, y - 0.4, z, R.range(1.5, 6), R() > 0.4);
         else rock(m, R, x, y, z, R.range(1, 3), R.range(0.8, 2.4), R.range(1, 3), stone([0.9, 0.82, 0.85]));
@@ -408,18 +411,18 @@
     }
     if (kind === 'sommet') {
       for (let i = 0; i < 34; i++) {
-        const a = (i / 34) * TAU + R() * 0.1, d = R.range(27.5, 31), x = Math.cos(a) * d, z = Math.sin(a) * d;
+        const a = (i / 34) * TAU + R() * 0.1, d = R.range(27.5, 31) * k, x = Math.cos(a) * d, z = Math.sin(a) * d;
         const h = R.range(2, 9);
         m.solid((s) => s.tube([[x, height(x, z) - 3, z, R.range(1.2, 2.2)], [x * 1.01 + R.range(-0.5, 0.5), height(x, z) + h * 0.5, z * 1.01, 0.8], [x * 1.04, height(x, z) + h, z * 1.04, 0.03]], 7, { col: [0.45, 0.4, 0.42], mat: T.rock }));
       }
       scatter(7, 10, 22, 1.4, (x, z, y) => rock(m, R, x, y + 0.3, z, R.range(1.2, 1.9), R.range(1, 2), R.range(1.2, 1.9), stone([0.42, 0.36, 0.36])));
       // Le trésor et les os des imprudents
       for (let i = 0; i < (E.World.lite ? 120 : 420); i++) {
-        const a = R() * TAU, d = Math.sqrt(R()) * 4.5, x = Math.cos(a) * d, z = -21 + Math.sin(a) * d * 0.7;
+        const a = R() * TAU, d = Math.sqrt(R()) * 4.5, x = Math.cos(a) * d, z = -21 * k + Math.sin(a) * d * 0.7;
         const y = height(x, z) + (1 - d / 4.5) * 1.1 * R();
         m.solid((s) => s.ellipsoid([x, y, z], [0.14, 0.035, 0.14], 6, 3, { col: [1.3, 0.85, 0.22], mat: 14, emit: 0.3 + R() * 0.35 }));
       }
-      arena.lights.push({ x: 0, y: height(0, -21) + 2, z: -21, r: 7, g: 4.2, b: 1.2, radius: 12 });
+      arena.lights.push({ x: 0, y: height(0, -21 * k) + 2, z: -21 * k, r: 7, g: 4.2, b: 1.2, radius: 12 });
       scatter(16, 7, 25, 0, (x, z, y) => m.solid((s) => {
         const o = { col: [0.55, 0.5, 0.4], mat: -1, rough: 0.7 }, a = R() * TAU;
         const dx = Math.cos(a), dz = Math.sin(a);
@@ -430,7 +433,7 @@
         s.ellipsoid([x + dx * 0.85, y + 0.13, z + dz * 0.85], [0.2, 0.16, 0.2], 8, 6, o);
       }));
       for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * TAU + 0.5, x = Math.cos(a) * 24, z = Math.sin(a) * 24;
+        const a = (i / 6) * TAU + 0.5, x = Math.cos(a) * 24 * k, z = Math.sin(a) * 24 * k;
         brazier(m, arena, x, height(x, z), z, [1, 0.25, 0.05]);
       }
     }
@@ -492,13 +495,13 @@
 
     if (kind === 'col') {
       // Touffes sèches qui percent la neige
-      for (let i = 0; i < (E.World.lite ? 80 : 700); i++) {
+      for (let i = 0; i < more(E.World.lite ? 80 : 700); i++) {
         const [x, z] = spot(3, 30);
         grass(m, R, x, height(x, z), z, R.range(0.1, 0.22), [0.6, 0.48, 0.28]);
       }
     }
     if (kind === 'ruines') {
-      for (let i = 0; i < (E.World.lite ? 90 : 900); i++) {
+      for (let i = 0; i < more(E.World.lite ? 90 : 900); i++) {
         const [x, z] = spot(11, 30);
         grass(m, R, x, height(x, z), z, R.range(0.12, 0.34), [0.13, 0.11, 0.06]);
       }

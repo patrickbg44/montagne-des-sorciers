@@ -59,36 +59,80 @@
     { id: 'avarice', name: 'Bourse sans fond', icon: '⛁', desc: '+50 % d’or et de cristaux.', max: 2 },
   ];
 
+  BOONS.push(
+    { id: 'sangsue', name: 'Calice pourpre', icon: '❦', desc: 'Tes sorts te rendent un peu de vie à chaque coup.', max: 3 },
+    { id: 'epines', name: 'Manteau d’épines', icon: '✵', desc: 'Les créatures qui te frappent au corps à corps se blessent.', max: 3 },
+    { id: 'celerite', name: 'Main vive', icon: '»', desc: 'Tu lances tes sorts 12 % plus vite.', max: 3 },
+    { id: 'fureur', name: 'Fureur du blessé', icon: '✹', desc: '+30 % de dégâts quand ta vie est sous 40 %.', max: 3 },
+    { id: 'eclatement', name: 'Âmes instables', icon: '✺', desc: 'Les ennemis vaincus explosent et blessent leurs voisins.', max: 3 },
+    { id: 'regain', name: 'Racine de vie', icon: '☘', desc: 'Ta vie remonte lentement pendant les combats.', max: 3 },
+  );
+
+  /* Pouvoirs de grimoire : remplacent le clic droit de la baguette en main, pour l'ascension en cours.
+     sound : effets visuels et sonores repris d'un pouvoir de baguette */
+  const GRIMOIRES = [
+    { id: 'pluie', sound: 'meteor', name: 'Pluie de météores', cd: 16, mana: 40, desc: 'Huit pierres en feu s’écrasent autour de la cible.' },
+    { id: 'trou', sound: 'tornado', name: 'Trou noir', cd: 15, mana: 35, desc: 'Un gouffre qui aspire et broie tout ce qui l’approche.' },
+    { id: 'temps', sound: 'freeze', name: 'Arrêt du temps', cd: 20, mana: 40, desc: 'Toutes les créatures s’immobilisent.' },
+    { id: 'essaim', sound: 'aegis', name: 'Essaim de phénix', cd: 11, mana: 30, desc: 'Quatorze oiseaux de feu fondent sur leurs proies.' },
+    { id: 'lances', sound: 'blink', name: 'Couronne de lances', cd: 10, mana: 28, desc: 'Des lances d’ombre jaillissent dans toutes les directions.' },
+    { id: 'drain', sound: 'bloom', name: 'Moisson d’âmes', cd: 14, mana: 30, desc: 'Arrache la vie des ennemis proches et te la rend.' },
+    { id: 'soleil', sound: 'nova', name: 'Soleil captif', cd: 17, mana: 45, desc: 'Une explosion immense qui enflamme tout autour de toi.' },
+    { id: 'cyclones', sound: 'tornado', name: 'Trois cyclones', cd: 15, mana: 34, desc: 'Trois tourbillons partent en éventail devant toi.' },
+  ];
+  const POWERS = {};
+  for (const p of [...WANDS.map((w) => w.power), ...GRIMOIRES]) POWERS[p.id] = p;
+  const boonById = (id) => (id.startsWith('g:')
+    ? { id, name: 'Grimoire : ' + POWERS[id.slice(2)].name, icon: '✠', desc: POWERS[id.slice(2)].desc + ' Remplace le pouvoir de la baguette en main.', grimoire: id.slice(2) }
+    : BOONS.find((b) => b.id === id));
+
   /* Créatures. hit : sphères de collision [hauteur, rayon, avant] */
   const FOES = {
     loup: { name: 'Loup des cimes', hp: 55, speed: 7.4, dmg: 14, radius: 0.6, gold: 7, soul: 1, hit: [[0.75, 0.55, 0], [0.95, 0.35, 0.85]] },
     sorcier: { name: 'Sorcier renégat', hp: 70, speed: 3.4, dmg: 14, radius: 0.5, gold: 10, soul: 1, hit: [[0.85, 0.5, 0], [1.65, 0.32, 0]] },
     gargouille: { name: 'Gargouille', hp: 62, speed: 5.4, dmg: 13, radius: 0.7, gold: 10, soul: 1, fly: 3.4, hit: [[0.1, 0.62, 0], [0.45, 0.32, 0.5]] },
     golem: { name: 'Golem de pierre', hp: 240, speed: 2.6, dmg: 28, radius: 1.1, gold: 22, soul: 3, hit: [[1.3, 1.05, 0], [2.55, 0.45, 0.2]] },
-    gardien: { name: 'Ygdar, l’Ancien de la forêt', hp: 1250, speed: 3, dmg: 28, radius: 1.8, gold: 70, soul: 22, boss: true, size: 1.75, hit: [[2.3, 1.7, 0], [4.45, 0.75, 0.3]] },
-    givreuse: { name: 'Morwen, la Sorcière du givre', hp: 1600, speed: 4.2, dmg: 17, radius: 0.8, gold: 90, soul: 30, boss: true, size: 1.45, hit: [[1.25, 0.72, 0], [2.4, 0.46, 0]] },
-    archimage: { name: 'Sael, l’Archimage déchu', hp: 2300, speed: 4.6, dmg: 19, radius: 0.8, gold: 110, soul: 40, boss: true, size: 1.55, hit: [[1.35, 0.78, 0], [2.55, 0.5, 0]] },
-    dragon: { name: 'IGNAROK, le Dragon du sommet', hp: 6500, speed: 5, dmg: 24, radius: 3.4, gold: 0, soul: 200, boss: true, hit: [] },
+    gardien: { name: 'Ygdar, l’Ancien de la forêt', hp: 4500, speed: 3, dmg: 28, radius: 1.8, gold: 70, soul: 22, boss: true, size: 1.75, hit: [[2.3, 1.7, 0], [4.45, 0.75, 0.3]] },
+    givreuse: { name: 'Morwen, la Sorcière du givre', hp: 6000, speed: 4.2, dmg: 17, radius: 0.8, gold: 90, soul: 30, boss: true, size: 1.45, hit: [[1.25, 0.72, 0], [2.4, 0.46, 0]] },
+    archimage: { name: 'Sael, l’Archimage déchu', hp: 8500, speed: 4.6, dmg: 19, radius: 0.8, gold: 110, soul: 40, boss: true, size: 1.55, hit: [[1.35, 0.78, 0], [2.55, 0.5, 0]] },
+    dragon: { name: 'IGNAROK, le Dragon du sommet', hp: 18000, speed: 5, dmg: 24, radius: 3.4, gold: 0, soul: 200, boss: true, hit: [] },
   };
 
   /* Étages : atmosphère du ciel, matières du sol et vagues d'ennemis */
   const ZONES = [
     { id: 'foret', name: 'La Forêt des Murmures', sub: 'Au pied de la montagne',
       atmo: { sunDir: [0.45, 0.5, 0.35], sunColor: [3.6, 2.75, 1.85], zenith: [0.12, 0.24, 0.45], horizon: [0.55, 0.56, 0.52], ground: [0.07, 0.08, 0.05], stars: 0, city: 0, clouds: 0.55, aurora: 0, mountain: 1.1, fog: [0.11, 0.15, 0.14], fogDensity: 0.016, scatter: 1.15, ambient: 1.15, exposure: 1.05, wet: 0.18, weather: 'none', grade: { sat: 1.04, lift: [0.004, 0.006, 0.008], gain: [1.02, 1, 0.96] }, layers: [13, 12, 3] },
-      rooms: [['loup', 'loup', 'sorcier', 'loup', 'loup', 'sorcier'], ['sorcier', 'sorcier', 'loup', 'loup', 'golem', 'loup', 'sorcier']], boss: 'gardien', hpMul: 1, dmgMul: 1 },
+      rooms: [['loup', 'loup', 'loup', 'sorcier', 'loup', 'loup'],
+        ['loup', 'sorcier', 'loup', 'loup', 'sorcier', 'loup', 'loup'],
+        ['sorcier', 'sorcier', 'loup', 'loup', 'golem', 'loup', 'sorcier'],
+        ['loup', 'loup', 'loup', 'loup', 'sorcier', 'loup', 'loup', 'sorcier'],
+        ['golem', 'loup', 'sorcier', 'loup', 'sorcier', 'loup', 'loup', 'golem'],
+        ['sorcier', 'loup', 'golem', 'loup', 'sorcier', 'loup', 'golem', 'sorcier', 'loup', 'loup']], boss: 'gardien', hpMul: 1, dmgMul: 1 },
     { id: 'col', name: 'Le Col de Givre', sub: 'Là où l’air se fait rare',
       atmo: { sunDir: [-0.45, 0.62, 0.4], sunColor: [2.5, 2.45, 2.8], zenith: [0.06, 0.13, 0.3], horizon: [0.46, 0.54, 0.68], ground: [0.22, 0.26, 0.34], stars: 0, city: 0, clouds: 0.68, aurora: 0.25, mountain: 1.35, fog: [0.17, 0.21, 0.3], fogDensity: 0.02, scatter: 0.6, ambient: 1.05, exposure: 1.0, wet: 0, weather: 'snow', grade: { sat: 0.95, lift: [0.002, 0.008, 0.02], gain: [0.96, 1, 1.05] }, layers: [7, 12, 8] },
-      rooms: [['loup', 'loup', 'gargouille', 'gargouille', 'sorcier', 'loup', 'gargouille'], ['golem', 'sorcier', 'gargouille', 'loup', 'loup', 'sorcier', 'gargouille', 'golem']], boss: 'givreuse', hpMul: 1.3, dmgMul: 1.12 },
+      rooms: [['loup', 'loup', 'gargouille', 'gargouille', 'sorcier', 'loup', 'gargouille'],
+        ['gargouille', 'gargouille', 'sorcier', 'loup', 'loup', 'gargouille', 'sorcier', 'loup'],
+        ['golem', 'sorcier', 'gargouille', 'loup', 'loup', 'sorcier', 'gargouille', 'golem'],
+        ['loup', 'loup', 'loup', 'gargouille', 'gargouille', 'gargouille', 'sorcier', 'sorcier', 'loup'],
+        ['golem', 'golem', 'sorcier', 'gargouille', 'sorcier', 'loup', 'gargouille', 'loup', 'sorcier'],
+        ['gargouille', 'sorcier', 'golem', 'loup', 'gargouille', 'sorcier', 'golem', 'loup', 'gargouille', 'sorcier', 'loup']], boss: 'givreuse', hpMul: 1.35, dmgMul: 1.1 },
     { id: 'ruines', name: 'Les Ruines des Sorciers', sub: 'La vieille académie brisée',
       atmo: { sunDir: [0.55, 0.19, -0.45], sunColor: [3.4, 1.55, 0.75], zenith: [0.035, 0.035, 0.11], horizon: [0.55, 0.22, 0.14], ground: [0.06, 0.04, 0.05], stars: 0.7, city: 0, clouds: 0.5, aurora: 0, mountain: 1.2, fog: [0.14, 0.08, 0.1], fogDensity: 0.019, scatter: 0.9, ambient: 1.3, exposure: 1.15, wet: 0.45, weather: 'none', grade: { sat: 1.02, lift: [0.01, 0.004, 0.016], gain: [1.04, 0.97, 0.98] }, layers: [11, 12, 3] },
-      rooms: [['sorcier', 'sorcier', 'sorcier', 'gargouille', 'gargouille', 'loup', 'loup', 'sorcier'], ['golem', 'golem', 'sorcier', 'sorcier', 'gargouille', 'loup', 'gargouille', 'sorcier', 'loup']], boss: 'archimage', hpMul: 1.65, dmgMul: 1.25 },
+      rooms: [['sorcier', 'sorcier', 'sorcier', 'gargouille', 'gargouille', 'loup', 'loup', 'sorcier'],
+        ['gargouille', 'gargouille', 'gargouille', 'sorcier', 'loup', 'loup', 'sorcier', 'gargouille', 'loup'],
+        ['golem', 'golem', 'sorcier', 'sorcier', 'gargouille', 'loup', 'gargouille', 'sorcier', 'loup'],
+        ['sorcier', 'sorcier', 'sorcier', 'sorcier', 'golem', 'gargouille', 'gargouille', 'loup', 'loup'],
+        ['golem', 'gargouille', 'sorcier', 'golem', 'gargouille', 'sorcier', 'loup', 'loup', 'gargouille', 'sorcier'],
+        ['golem', 'sorcier', 'gargouille', 'golem', 'sorcier', 'gargouille', 'loup', 'golem', 'sorcier', 'loup', 'gargouille', 'sorcier']], boss: 'archimage', hpMul: 1.75, dmgMul: 1.2 },
     { id: 'sommet', name: 'Le Sommet', sub: 'L’antre du dragon',
       atmo: { sunDir: [-0.35, 0.16, -0.6], sunColor: [3.2, 1.15, 0.5], zenith: [0.025, 0.012, 0.03], horizon: [0.42, 0.11, 0.05], ground: [0.05, 0.02, 0.015], stars: 0.5, city: 0, clouds: 0.75, aurora: 0, mountain: 0.55, fog: [0.11, 0.045, 0.032], fogDensity: 0.016, scatter: 0.9, ambient: 1.35, exposure: 1.2, wet: 0, weather: 'ash', cracks: 1, grade: { sat: 1.05, lift: [0.014, 0.002, 0.004], gain: [1.06, 0.98, 0.93] }, layers: [12, 12, 15] },
-      rooms: [], boss: 'dragon', hpMul: 1, dmgMul: 1 },
+      rooms: [['golem', 'sorcier', 'sorcier', 'gargouille', 'gargouille', 'loup', 'loup', 'sorcier', 'gargouille'],
+        ['golem', 'golem', 'gargouille', 'gargouille', 'sorcier', 'sorcier', 'loup', 'loup', 'sorcier', 'gargouille'],
+        ['golem', 'sorcier', 'golem', 'gargouille', 'sorcier', 'gargouille', 'golem', 'sorcier', 'loup', 'gargouille', 'sorcier', 'loup']], boss: 'dragon', hpMul: 2.1, dmgMul: 1.1 },
   ];
 
   const CAMP = { id: 'camp', name: 'Le Camp de base', sub: '',
     atmo: { sunDir: [-0.55, 0.22, 0.25], sunColor: [3.2, 1.8, 0.95], zenith: [0.04, 0.08, 0.22], horizon: [0.6, 0.34, 0.24], ground: [0.05, 0.05, 0.045], stars: 0.55, city: 0, clouds: 0.4, aurora: 0.12, mountain: 0.7, fog: [0.09, 0.075, 0.11], fogDensity: 0.011, scatter: 0.8, ambient: 1.25, exposure: 1.15, wet: 0.1, weather: 'none', grade: { sat: 1.04, lift: [0.006, 0.006, 0.016], gain: [1.03, 0.99, 0.97] }, layers: [13, 12, 3] } };
 
-  Object.assign(E, { WANDS, BOONS, FOES, ZONES, CAMP, wand: (id) => WANDS.find((w) => w.id === id) || WANDS[0] });
+  Object.assign(E, { POWERS, boonById, WANDS, BOONS, FOES, ZONES, CAMP, wand: (id) => WANDS.find((w) => w.id === id) || WANDS[0] });
 })(typeof window !== 'undefined' ? window : globalThis);

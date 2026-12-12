@@ -53,7 +53,8 @@
     audio.mood = 'camp';
     if (document.pointerLockElement) document.exitPointerLock();
     $('menu-souls').textContent = meta.crystals;
-    $('menu-best').textContent = meta.wins ? `Dragon vaincu ${meta.wins} fois` : meta.best ? `Record : ${E.ZONES[Math.min(3, Math.floor(meta.best / 3))].name}` : '';
+    $('menu-best').textContent = meta.wins ? `Dragon vaincu ${meta.wins} fois` : meta.far || meta.best ? `Record : ${E.ZONES[Math.min(3, meta.far ?? Math.floor(meta.best / 3))].name}` : '';
+    $('menu-tier').textContent = meta.tries ? `Prochaine ascension : difficulté ${Math.min(12, meta.tries) + 1} sur 13` : '';
     $('menu-wands').textContent = 'Baguettes emportées : ' + meta.equipped.map((id) => E.wand(id).name.replace('Baguette ', '')).join(' · ');
     $('menu-note').hidden = !software;
     $('menu-continue').hidden = $('menu-resume').hidden = !adventure;
@@ -65,6 +66,7 @@
     }
     show('menu');
   }
+  let controls = null;
   function setArena(a) {
     if (arena === a) return;
     arena = a;
@@ -153,12 +155,16 @@
   }
   function startRun(zone = 0) {
     audio.unlock();
+    // Sur téléphone, le plein écran évite les barres du navigateur
+    if (controls && controls.touch && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
     forget();
     banked = 0;
     fx.clear();
     keys.clear();
     look.yaw = look.pitch = 0;
-    run = new E.Game({ wands: meta.equipped, seed: (Math.random() * 1e9) | 0, zone });
+    run = new E.Game({ wands: meta.equipped, seed: (Math.random() * 1e9) | 0, zone, tier: meta.tries || 0 });
+    meta.tries = (meta.tries || 0) + 1;
+    save();
     mode = 'play';
     back = 'pause';
     show(null);
@@ -171,11 +177,12 @@
     look.yaw = run.player.yaw;
     look.pitch = run.player.pitch;
     setArena(run.arena);
+    buildBelt();
     const z = run.zoneDef;
     const boss = run.isBossRoom;
-    announce(boss ? E.FOES[z.boss].name : z.name, boss ? z.name : `${z.sub} — combat ${run.room + 1} sur ${z.rooms.length}`, boss ? 3.6 : 2.6);
+    announce(boss ? E.FOES[z.boss].name : z.name, boss ? z.name : `${z.sub} — combat ${run.room + 1} sur ${z.rooms.length}${run.weather ? ' · ' + run.weather : ''}`, boss ? 3.6 : 2.6);
     audio.mood = boss ? 'boss' : 'fight';
-    meta.best = Math.max(meta.best, run.zone * 3 + run.room);
+    meta.far = Math.max(meta.far ?? Math.floor(meta.best / 3), run.zone);
     save();
     checkpoint();
   }
@@ -202,7 +209,7 @@
       el.className = 'card';
       el.dataset.boon = b.id;
       const n = run.boon(b.id);
-      el.innerHTML = `<i>${b.icon}</i><strong>${b.name}</strong><span>${b.desc}</span><em>${b.rare ? 'Rare' : n ? `Niveau ${n} → ${n + 1}` : 'Nouveau'}</em>`;
+      el.innerHTML = `<i>${b.icon}</i><strong>${b.name}</strong><span>${b.desc}</span><em>${b.grimoire ? 'Nouveau pouvoir' : b.rare ? 'Rare' : n ? `Niveau ${n} → ${n + 1}` : 'Nouveau'}</em>`;
       box.appendChild(el);
     }
     show('boon');
@@ -263,6 +270,7 @@
     lockMouse();
   }
   function lockMouse() {
+    if (controls && controls.active()) return;
     if (!canvas.requestPointerLock || document.pointerLockElement === canvas) return;
     try {
       const r = canvas.requestPointerLock();
@@ -277,7 +285,7 @@
 
   /* ---------- Commandes ---------- */
   document.addEventListener('mousedown', (ev) => {
-    if (mode !== 'play' || (ev.target.closest && ev.target.closest('button'))) return;
+    if (mode !== 'play' || controls.recentTouch() || (ev.target.closest && ev.target.closest('button'))) return;
     audio.unlock();
     if (!locked) lockMouse();
     if (ev.button === 0) mouseFire = true;
@@ -291,6 +299,7 @@
   document.addEventListener('contextmenu', (ev) => ev.preventDefault());
   // Avec ou sans capture : le mouvement de la souris fait tourner la vue
   document.addEventListener('mousemove', (ev) => {
+    if (controls && controls.recentTouch()) { mouseX = -1; return; }
     mouseX = locked ? -1 : ev.clientX / root.innerWidth;
     if (mode !== 'play') return;
     const k = 0.0022 * meta.sens;
@@ -395,7 +404,7 @@
   function buildBelt() {
     $('belt').innerHTML = run.wands.map((w, i) => {
       const color = `rgb(${w.color.map((c) => Math.round(Math.pow(c, 0.6) * 255)).join(',')})`;
-      return `<div class="slot"><kbd>${i + 1}</kbd><i class="dot" style="color:${color}"></i><span>${w.power.name}</span><u></u></div>`;
+      return `<div class="slot"><kbd>${i + 1}</kbd><i class="dot" style="color:${color}"></i><span>${run.powerOf(w).name}</span><u></u></div>`;
     }).join('');
   }
   function updateHud() {
@@ -411,7 +420,7 @@
     run.wands.forEach((w, i) => {
       slots[i].classList.toggle('on', i === p.cur);
       const cd = p.powerCd[w.id] || 0;
-      slots[i].lastElementChild.style.height = clamp((cd / w.power.cd) * 100, 0, 100) + '%';
+      slots[i].lastElementChild.style.height = clamp((cd / run.powerOf(w).cd) * 100, 0, 100) + '%';
     });
     const state = `${p.dashes}/${run.maxDashes()}|${JSON.stringify(run.boons)}|${run.zone}.${run.room}`;
     if (state !== hudCache) {
@@ -426,7 +435,9 @@
       $('boss-name').textContent = boss.def.name;
       $('boss-fill').style.width = (boss.hp / boss.maxHp) * 100 + '%';
     }
-    $('hint').textContent = !locked && mode === 'play' && run.time < 14 ? 'Déplace la souris pour viser (bords de l’écran ou flèches pour tourner)' : '';
+    $('hint').textContent = controls.active()
+      ? (root.innerHeight > root.innerWidth && run.time < 14 ? 'Tourne ton téléphone pour mieux voir' : '')
+      : !locked && mode === 'play' && run.time < 14 ? 'Déplace la souris pour viser (bords de l’écran ou flèches pour tourner)' : '';
   }
 
   function drawOverlay(dt) {
@@ -470,7 +481,7 @@
   }
 
   /* ---------- Boucle ---------- */
-  let damageFlash = 0;
+  let damageFlash = 0, pads = { fwd: 0, strafe: 0, fire: false, power: false };
   function tick(dt) {
     if (mode === 'play') {
       // Sans capture de la souris : flèches et bords de l'écran
@@ -482,9 +493,10 @@
       look.yaw += turn * 2.6 * dt;
       look.pitch = clamp(look.pitch + ((keys.has('ArrowUp') ? 1 : 0) - (keys.has('ArrowDown') ? 1 : 0)) * 1.8 * dt, -1.45, 1.45);
       const held = (...c) => c.some((k) => keys.has(k));
+      const fwd = (held('KeyW') ? 1 : 0) - (held('KeyS') ? 1 : 0), strafe = (held('KeyD') ? 1 : 0) - (held('KeyA') ? 1 : 0);
       const input = {
-        fwd: (held('KeyW') ? 1 : 0) - (held('KeyS') ? 1 : 0), strafe: (held('KeyD') ? 1 : 0) - (held('KeyA') ? 1 : 0),
-        yaw: look.yaw, pitch: look.pitch, fire: mouseFire, power: pressed.power || mousePower || keys.has('KeyE'),
+        fwd: fwd || pads.fwd, strafe: strafe || pads.strafe,
+        yaw: look.yaw, pitch: look.pitch, fire: mouseFire || pads.fire, power: pressed.power || pads.power || mousePower || keys.has('KeyE'),
         jump: pressed.jump, dash: pressed.dash, slot: pressed.slot,
       };
       run.update(dt, input);
@@ -519,6 +531,7 @@
 
   function frame(dt) {
     time += dt;
+    pads = controls.update(dt);
     const frozen = mode === 'paused';
     if (!frozen) {
       tick(dt);
@@ -621,12 +634,21 @@
   }
 
   function boot() {
+    controls = E.Controls({
+      look, pressed, pause,
+      get mode() { return mode; },
+      get run() { return run; },
+      get sens() { return meta.sens; },
+      unlockAudio: () => audio.unlock(),
+    });
+    // Première visite sur téléphone : image plus légère (réglable dans les options)
+    if (controls.touch && !meta.tunedForTouch) { meta.quality = 'basse'; meta.tunedForTouch = true; save(); $('opt-quality').value = meta.quality; }
     try {
       // Sans carte graphique (certains aperçus intégrés), on allège l'image et le décor
       const probe = document.createElement('canvas').getContext('webgl2');
       const info = probe && probe.getExtension('WEBGL_debug_renderer_info');
       software = !!info && /basic render|swiftshader|llvmpipe|software/i.test(probe.getParameter(info.UNMASKED_RENDERER_WEBGL));
-      E.World.lite = software;
+      E.World.lite = software || controls.touch;
       renderer = new E.Renderer(canvas, software ? 'apercu' : meta.quality);
       textures = E.makeTextures(renderer, renderer.q.tex);
     } catch (e) {

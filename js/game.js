@@ -66,12 +66,30 @@
     return out;
   }
 
+  // Le temps change d'un combat à l'autre : jour, nuit, neige ou brouillard (tiré de la graine, donc conservé à la reprise)
+  function skyFor(zone, seed, room) {
+    const R = rng(seed * 7 + room * 7919 + zone.id.length * 101 + 11);
+    R();
+    const pick = R(), a = zone.atmo;
+    if (pick < 0.25) {
+      return { label: 'Nuit', atmo: { ...a, sunColor: [0.55, 0.7, 1.25], zenith: [0.008, 0.012, 0.04], horizon: [0.05, 0.07, 0.15], ground: [0.015, 0.018, 0.03], stars: 1, clouds: 0.25, fog: [0.025, 0.035, 0.07], ambient: 1.5, exposure: 1.35 } };
+    }
+    if (pick < 0.42 && zone.id !== 'sommet') {
+      return { label: 'Neige', atmo: { ...a, weather: 'snow', sunColor: [2.1, 2.2, 2.6], horizon: [0.5, 0.56, 0.66], clouds: 0.85, fog: [0.17, 0.2, 0.27], fogDensity: a.fogDensity * 1.3, wet: 0, layers: [7, 12, 8] } };
+    }
+    if (pick < 0.55) return { label: 'Brouillard', atmo: { ...a, clouds: 0.85, fogDensity: a.fogDensity * 2.1 } };
+    return { label: '', atmo: a };
+  }
+
   class Game {
     constructor(opts) {
       this.R = rng(opts.seed || 1);
       this.seed = opts.seed || 1;
       this.wands = (opts.wands && opts.wands.length ? opts.wands : ['noisetier']).map(E.wand);
       this.boons = {};
+      this.grimoire = {};
+      // Chaque nouvelle ascension est plus dure que la précédente
+      this.tier = Math.min(12, opts.tier || 0);
       this.zone = opts.zone || 0;
       this.room = 0;
       this.gold = 0;
@@ -81,12 +99,12 @@
       this.revived = false;
       this.events = [];
       this.player = {
-        x: 0, y: 0, z: 16, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, hp: 100, maxHp: 100, mana: 100, maxMana: 100, shield: 0,
+        x: 0, y: 0, z: 23, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, hp: 100, maxHp: 100, mana: 100, maxMana: 100, shield: 0,
         dashes: 2, dashCd: 0, dashT: 0, jumps: 0, ground: true, cur: 0, fireCd: 0, powerCd: {}, invuln: 0, aegis: 0, aegisT: 0, swapT: 0, castT: 9, walk: 0,
       };
       const s = opts.save;
       if (s) {
-        Object.assign(this, { zone: s.zone, room: s.room, boons: { ...s.boons }, gold: s.gold, souls: s.souls, kills: s.kills, time: s.time, revived: s.revived });
+        Object.assign(this, { zone: s.zone, room: s.room, boons: { ...s.boons }, gold: s.gold, souls: s.souls, kills: s.kills, time: s.time, revived: s.revived, grimoire: { ...s.grimoire }, tier: s.tier || 0 });
         Object.assign(this.player, s.player, { powerCd: { ...s.player.powerCd }, cur: Math.min(s.player.cur, this.wands.length - 1) });
       }
       this.startRoom();
@@ -96,7 +114,7 @@
         this.foes = [];
         this.queue = [];
         this.events = [];
-        if (s.choices) this.choices = s.choices.map((id) => E.BOONS.find((b) => b.id === id));
+        if (s.choices) this.choices = s.choices.map(E.boonById);
         if (s.stock) this.stock = s.stock.map((i) => ({ ...i }));
       }
     }
@@ -105,13 +123,14 @@
       const { hp, maxHp, mana, maxMana, cur, powerCd } = this.player;
       return {
         seed: this.seed, wands: this.wands.map((w) => w.id), zone: this.zone, room: this.room, state: this.state,
-        boons: { ...this.boons }, gold: this.gold, souls: this.souls, kills: this.kills, time: this.time, revived: this.revived,
+        boons: { ...this.boons }, grimoire: { ...this.grimoire }, tier: this.tier, gold: this.gold, souls: this.souls, kills: this.kills, time: this.time, revived: this.revived,
         player: { hp, maxHp, mana, maxMana, cur, powerCd: { ...powerCd } },
         choices: this.state === 'cleared' ? this.choices.map((b) => b.id) : null,
         stock: this.state === 'shop' ? this.stock.map((i) => ({ ...i })) : null,
       };
     }
     boon(id) { return this.boons[id] || 0; }
+    powerOf(w) { return E.POWERS[this.grimoire[w.id]] || w.power; }
     get wand() { return this.wands[this.player.cur]; }
     get zoneDef() { return E.ZONES[this.zone]; }
     get roomCount() { return this.zoneDef.rooms.length + 1; }
@@ -121,7 +140,9 @@
 
     startRoom() {
       const z = this.zoneDef, p = this.player;
-      this.arena = E.World.build(z, this.seed + this.zone * 101, this.room);
+      const sky = skyFor(z, this.seed + this.zone * 101, this.room);
+      this.weather = sky.label;
+      this.arena = E.World.build({ ...z, atmo: sky.atmo }, this.seed + this.zone * 101, this.room);
       this.foes = [];
       this.shots = [];
       this.hazards = [];
@@ -129,11 +150,11 @@
       this.queue = [];
       this.state = 'fight';
       this.clearT = 0;
-      Object.assign(p, { x: 0, z: 16, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, aegis: 0, aegisT: 0, invuln: 1.5, mana: p.maxMana, dashes: this.maxDashes() });
+      Object.assign(p, { x: 0, z: 23, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, aegis: 0, aegisT: 0, invuln: 1.5, mana: p.maxMana, dashes: this.maxDashes() });
       p.y = this.arena.height(p.x, p.z);
       p.shield = this.boon('egide') * 35;
       if (this.isBossRoom) {
-        this.spawn(z.boss, 0, z.boss === 'dragon' ? -8 : -9);
+        this.spawn(z.boss, 0, z.boss === 'dragon' ? -12 : -13);
         this.emit('boss', { name: E.FOES[z.boss].name });
       } else {
         const list = z.rooms[this.room];
@@ -149,7 +170,7 @@
     freeSpot(minPlayer) {
       const p = this.player;
       for (let i = 0; i < 60; i++) {
-        const a = this.R() * TAU, d = this.R.range(6, 21);
+        const a = this.R() * TAU, d = this.R.range(6, this.arena.radius - 6);
         const x = Math.cos(a) * d, z = Math.sin(a) * d;
         if (Math.hypot(x - p.x, z - p.z) < minPlayer) continue;
         if (this.arena.obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 1.4)) continue;
@@ -163,7 +184,7 @@
     }
     spawn(type, x, z, delay = 0) {
       const def = E.FOES[type], zd = this.zoneDef;
-      const hp = Math.round(def.hp * (def.boss ? 1 : zd.hpMul));
+      const hp = Math.round(def.hp * (def.boss ? 1 : zd.hpMul) * (1 + 0.12 * this.tier));
       const p = this.player;
       const f = {
         type, def, x, y: this.arena.height(x, z) + (def.fly || 0), z, vx: 0, vy: 0, vz: 0, yaw: anglesTo(p.x - x, 0, p.z - z).yaw,
@@ -183,11 +204,12 @@
     hurt(dmg, from) {
       const p = this.player;
       if (p.invuln > 0 || this.state !== 'fight') return;
-      let d = dmg * this.zoneDef.dmgMul;
+      let d = dmg * this.zoneDef.dmgMul * (this.isBossRoom ? 1.4 : 1) * (1 + 0.08 * this.tier);
       if (p.aegis > 0) { const a = Math.min(p.aegis, d); p.aegis -= a; d -= a; }
       if (p.shield > 0) { const a = Math.min(p.shield, d); p.shield -= a; d -= a; }
       p.hp -= d;
       p.invuln = 0.45;
+      if (from && from.def && !from.dead && this.boon('epines') && Math.hypot(p.x - from.x, p.z - from.z) < from.def.radius + 3) this.damage(from, d * 1.5 * this.boon('epines'), { chained: true });
       this.emit('hurt', { dmg: d, from });
       if (p.hp <= 0) {
         if (this.boon('cendres') && !this.revived) {
@@ -209,10 +231,12 @@
     }
     damage(f, dmg, o = {}) {
       if (f.dead || f.born < 0 || f.act === 'intro') return 0;
-      let d = dmg * (1 + 0.2 * this.boon('force'));
+      const me = this.player;
+      let d = dmg * (1 + 0.2 * this.boon('force')) * (me.hp < me.maxHp * 0.4 ? 1 + 0.3 * this.boon('fureur') : 1);
       let crit = false;
       if (!o.dot && this.R() < 0.18 * this.boon('critique')) { d *= 2; crit = true; }
       f.hp -= d;
+      if (!o.dot && !o.chained && this.boon('sangsue')) me.hp = Math.min(me.maxHp, me.hp + Math.min(d, 60) * 0.02 * this.boon('sangsue'));
       if (!o.dot) {
         f.flash = 0.12;
         this.emit('hit', { x: o.x ?? f.x, y: o.y ?? f.y + 1, z: o.z ?? f.z, dmg: d, crit: crit || o.mult > 1.2, color: o.color || [1, 1, 1], foe: f });
@@ -240,6 +264,10 @@
       this.souls += Math.round(f.def.soul * k);
       if (this.boon('siphon')) this.heal(6 * this.boon('siphon'));
       this.emit('kill', { foe: f });
+      if (this.boon('eclatement') && !f.def.boss) {
+        this.emit('explode', { x: f.x, y: f.y + 1, z: f.z, r: 3, color: [1, 0.5, 0.1] });
+        this.around(f, 3.5, (o) => this.damage(o, 22 * this.boon('eclatement'), { chained: true }));
+      }
       if (f.def.boss) {
         for (const o of this.foes) if (!o.dead) this.kill(o);
         this.hazards.length = 0;
@@ -310,7 +338,7 @@
         return;
       }
       p.mana -= cost;
-      p.fireCd = a.rate;
+      p.fireCd = a.rate * (1 - 0.12 * this.boon('celerite'));
       p.castT = 0;
       const tip = this.wandTip(), target = this.aim(a.range || 60);
       this.emit('cast', { kind: a.kind, color: w.color, ...tip });
@@ -354,7 +382,7 @@
     }
 
     power() {
-      const p = this.player, w = this.wand, pw = w.power;
+      const p = this.player, w = this.wand, pw = this.powerOf(w);
       const cost = pw.mana * (1 - 0.18 * this.boon('sobriete'));
       if ((p.powerCd[w.id] || 0) > 0) return;
       if (p.mana < cost) { this.emit('nomana', {}); return; }
@@ -364,7 +392,7 @@
       const k = 1 + 0.35 * this.boon('maitrise');
       const color = w.color;
       const at = { x: p.x, y: p.y, z: p.z };
-      this.emit('power', { id: pw.id, color, ...at });
+      this.emit('power', { id: pw.sound || pw.id, color, ...at });
       if (pw.id === 'nova') {
         this.around(p, 8, (f, d) => { this.damage(f, 45 * k, { color }); this.shove(f, at, 14); });
         this.shots = this.shots.filter((s) => s.from === 'p' || Math.hypot(s.x - p.x, s.z - p.z) > 9);
@@ -405,6 +433,43 @@
       } else if (pw.id === 'aegis') {
         p.aegis = 70 * k;
         p.aegisT = 6;
+      } else if (pw.id === 'pluie') {
+        const t = this.aim(36);
+        for (let i = 0; i < 8; i++) {
+          const x = t.x + (i ? this.R.range(-7, 7) : 0), z = t.z + (i ? this.R.range(-7, 7) : 0);
+          this.hazards.push({ owner: 'p', shape: 'circle', x, y: this.arena.height(x, z), z, r: 3.6, t: 0, delay: 0.6 + i * 0.18, dmg: 90 * k, color: [1, 0.4, 0.05], fx: 'meteor', burn: 8 });
+        }
+      } else if (pw.id === 'trou') {
+        const d = dirFrom(p.yaw, 0);
+        this.effects.push({ kind: 'tornado', x: p.x + d.x * 8, y: p.y, z: p.z + d.z * 8, vx: 0, vz: 0, life: 5.5, dps: 55 * k, color: [0.45, 0.05, 0.8], r: 8 });
+      } else if (pw.id === 'temps') {
+        for (const f of this.foes) if (!f.dead) f.frozen = f.def.boss ? 2.5 : 5;
+      } else if (pw.id === 'essaim' || pw.id === 'lances') {
+        const birds = pw.id === 'essaim', n = birds ? 14 : 24, speed = birds ? 24 : 40;
+        for (let i = 0; i < n; i++) {
+          const d = dirFrom(p.yaw + (i / n) * TAU, birds ? 0.25 : 0);
+          this.shots.push({
+            from: 'p', kind: birds ? 'bird' : 'lance', color: birds ? [1, 0.6, 0.15] : [0.7, 0.18, 1], x: p.x + d.x, y: p.y + 1.3, z: p.z + d.z,
+            vx: d.x * speed, vy: d.y * speed, vz: d.z * speed, speed, dmg: (birds ? 28 : 45) * k, r: birds ? 0.16 : 0.3, life: birds ? 3 : 1.6, grav: 0,
+            splash: 0, pierce: !birds, homing: birds ? 6 : 0, burn: birds ? 4 : 0, slow: 0, poison: 0, push: 0, steal: 0, hit: new Set(),
+          });
+        }
+      } else if (pw.id === 'drain') {
+        let taken = 0;
+        this.around(p, 13, (f) => {
+          taken++;
+          this.emit('bolt', { from: { x: f.x, y: f.y + 1.2, z: f.z }, to: { x: p.x, y: p.y + 1, z: p.z }, color: [0.4, 1, 0.5] });
+          this.damage(f, 55 * k, { color });
+        });
+        if (taken) this.heal(Math.min(50, 10 * taken) * k);
+      } else if (pw.id === 'soleil') {
+        this.emit('explode', { x: p.x, y: p.y + 2, z: p.z, r: 8, color: [1, 0.55, 0.1] });
+        this.around(p, 14, (f) => { f.burn = 4; f.burnDps = Math.max(f.burnDps, 20 * k); this.damage(f, 110 * k, { color }); });
+      } else if (pw.id === 'cyclones') {
+        for (const a of [-0.5, 0, 0.5]) {
+          const d = dirFrom(p.yaw + a, 0);
+          this.effects.push({ kind: 'tornado', x: p.x + d.x * 3, y: p.y, z: p.z + d.z * 3, vx: d.x * 6, vz: d.z * 6, life: 4.2, dps: 32 * k, color, r: 3.6 });
+        }
       }
     }
     shove(f, from, force) {
@@ -439,7 +504,7 @@
         this.hazards.length = 0;
         if (this.clearT > (this.isBossRoom ? 3.5 : 1.4)) {
           if (this.zoneDef.boss === 'dragon') { this.state = 'won'; this.emit('won', {}); }
-          else { this.state = 'cleared'; this.choices = this.boonChoices(); this.emit('cleared', {}); }
+          else { this.heal(this.player.maxHp * 0.15); this.state = 'cleared'; this.choices = this.boonChoices(); this.emit('cleared', {}); }
         }
       }
     }
@@ -453,6 +518,7 @@
       p.castT += dt;
       p.swapT = Math.max(0, p.swapT - dt);
       for (const id in p.powerCd) p.powerCd[id] = Math.max(0, p.powerCd[id] - dt);
+      if (this.boon('regain')) p.hp = Math.min(p.maxHp, p.hp + 0.8 * this.boon('regain') * dt);
       p.mana = Math.min(p.maxMana, p.mana + 15 * (1 + 0.4 * this.boon('source')) * dt);
       if (p.dashes < this.maxDashes()) {
         p.dashCd += dt;
@@ -468,7 +534,7 @@
         if (s !== p.cur) { p.cur = s; p.swapT = 0.28; p.fireCd = Math.max(p.fireCd, 0.2); this.emit('swap', {}); }
       }
 
-      const len = Math.hypot(input.strafe, input.fwd) || 1;
+      const len = Math.max(1, Math.hypot(input.strafe, input.fwd));
       const sx = input.strafe / len, sz = input.fwd / len;
       const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
       const wx = sx * cos - sz * sin, wz = -sx * sin - sz * cos;
@@ -477,8 +543,9 @@
         p.dashes--;
         p.dashT = 0.17;
         const moving = input.strafe || input.fwd;
-        p.dx = moving ? wx : -sin;
-        p.dz = moving ? wz : -cos;
+        const n = Math.hypot(wx, wz) || 1;
+        p.dx = moving ? wx / n : -sin;
+        p.dz = moving ? wz / n : -cos;
         p.invuln = Math.max(p.invuln, 0.3);
         this.emit('dash', {});
       }
@@ -574,7 +641,8 @@
       f.slow -= dt;
       f.root -= dt;
       f.t += dt * slow;
-      f.cd -= dt * slow;
+      // Les gardiens enchaînent plus vite, et plus encore quand ils sont aux abois
+      f.cd -= dt * slow * (f.def.boss ? (f.hp < f.maxHp * 0.3 ? 1.9 : 1.4) : 1);
       f.actT += dt * slow;
       f.vx = damp(f.vx, 0, 5, dt);
       f.vz = damp(f.vz, 0, 5, dt);
@@ -675,7 +743,7 @@
       else if (c.dist < 8) c.move(-c.dx, -c.dz, f.def.speed);
       const side = Math.sin(f.t * 0.7) > 0 ? 1 : -1;
       c.move(-c.dz * side, c.dx * side, 1.8);
-      if (f.cd <= 0 && c.dist < 24) this.start(f, 'cast');
+      if (f.cd <= 0 && c.dist < 32) this.start(f, 'cast');
     }
     ai_gargouille(f, dt, c) {
       const p = this.player;
@@ -746,7 +814,7 @@
         if (f.actT > 0.9 && !f.done) {
           f.done = true;
           const p = this.player;
-          for (let i = 0; i < (rage ? 6 : 4); i++) {
+          for (let i = 0; i < (rage ? 10 : 7); i++) {
             const x = p.x + (i ? this.R.range(-6, 6) : p.vx * 0.6), z = p.z + (i ? this.R.range(-6, 6) : p.vz * 0.6);
             this.circle(x, z, 2.6, 1.15 + i * 0.16, f.def.dmg * 0.8, [1, 0.45, 0.1], { fx: 'rock' });
           }
@@ -764,7 +832,7 @@
           f.phase++;
           const wolves = this.foes.filter((o) => !o.dead && o.type === 'loup').length;
           if (f.phase % 4 === 0 && wolves < 2) this.start(f, 'summon');
-          else if (c.dist < 8) { this.start(f, 'slam'); this.slam(f, rage ? 8 : 6.5, f.def.dmg, color); }
+          else if (c.dist < 8) { this.start(f, 'slam'); this.slam(f, rage ? 10 : 8, f.def.dmg, color); }
           else this.start(f, 'throw');
         }
       }
@@ -787,18 +855,18 @@
         f.windup = f.actT / 0.8;
         if (f.actT > 0.8 && !f.done) {
           f.done = true;
-          for (let i = -4; i <= 4; i++) this.orb(f, 1.9, i * 0.11, 0, 19, f.def.dmg, color, { kind: 'ice' });
+          for (let i = -6; i <= 6; i++) this.orb(f, 1.9, i * 0.1, 0, 19, f.def.dmg, color, { kind: 'ice' });
         }
         if (f.actT > 1.25) this.end(f, 1.3);
       } else if (f.act === 'spikes') {
         f.windup = f.actT / 0.6;
         const n = Math.floor(f.actT / 0.42);
-        if (n > (f.count || 0) && n <= 6) {
+        if (n > (f.count || 0) && n <= 9) {
           f.count = n;
           const p = this.player;
           this.circle(p.x + p.vx * 0.35, p.z + p.vz * 0.35, 2.3, 0.85, f.def.dmg * 1.2, color, { fx: 'spike' });
         }
-        if (f.actT > 3) this.end(f, 1.4);
+        if (f.actT > 4.2) this.end(f, 1.4);
       } else {
         if (c.dist < 9) c.move(-c.dx, -c.dz, f.def.speed);
         c.move(-c.dz, c.dx, 2.5 * Math.sin(f.t * 0.6));
@@ -818,8 +886,8 @@
         const n = Math.floor((f.actT - 0.7) / 0.5) + 1;
         if (f.actT > 0.7 && n > (f.count || 0) && n <= waves) {
           f.count = n;
-          for (let i = 0; i < 18; i++) {
-            const a = (i / 18) * TAU + n * 0.17;
+          for (let i = 0; i < 26; i++) {
+            const a = (i / 26) * TAU + n * 0.17;
             this.shots.push({ from: 'e', kind: 'orb', color: [0.8, 0.2, 1], x: f.x, y: c.ground + 1.1, z: f.z, vx: Math.cos(a) * 10, vy: 0, vz: Math.sin(a) * 10, dmg: f.def.dmg, r: 0.3, life: 3.5, grav: 0, follow: true, hit: new Set() });
           }
           this.emit('foecast', { x: f.x, y: c.ground + 1.5, z: f.z, color: [0.8, 0.2, 1] });
@@ -830,7 +898,7 @@
         if (f.actT > 0.8 && !f.done) {
           f.done = true;
           const p = this.player;
-          for (let i = 0; i < (rage ? 11 : 7); i++) {
+          for (let i = 0; i < (rage ? 16 : 11); i++) {
             const x = p.x + (i ? this.R.range(-9, 9) : 0), z = p.z + (i ? this.R.range(-9, 9) : 0);
             this.circle(x, z, 2.8, 1.1 + i * 0.09, f.def.dmg * 1.4, [1, 0.3, 0.05], { fx: 'pillar' });
           }
@@ -839,11 +907,11 @@
       } else if (f.act === 'bolts') {
         f.windup = f.actT / 0.5;
         const n = Math.floor((f.actT - 0.5) / 0.22) + 1;
-        if (f.actT > 0.5 && n > (f.count || 0) && n <= (rage ? 9 : 6)) {
+        if (f.actT > 0.5 && n > (f.count || 0) && n <= (rage ? 13 : 9)) {
           f.count = n;
           this.orb(f, 2.1, (this.R() - 0.5) * 0.08, 0, 26, f.def.dmg * 0.8, [0.7, 0.55, 1]);
         }
-        if (f.actT > 2.6) this.end(f, 1.2);
+        if (f.actT > 3.5) this.end(f, 1.2);
       } else if (f.act === 'summon') {
         f.windup = f.actT / 1;
         if (f.actT > 1) {
@@ -901,7 +969,7 @@
         f.y = damp(f.y, c.ground + up + Math.sin(f.t * 4.2) * 0.3 * f.fly, 1.6, dt);
         if (f.actT < 10) {
           f.angle += dt * (rage ? 0.7 : 0.52);
-          const tx = Math.cos(f.angle) * 17, tz = Math.sin(f.angle) * 17;
+          const tx = Math.cos(f.angle) * 25, tz = Math.sin(f.angle) * 25;
           f.x = damp(f.x, tx, 1.4, dt);
           f.z = damp(f.z, tz, 1.4, dt);
           f.yaw = turn(f.yaw, c.want, 3, dt);
@@ -909,7 +977,7 @@
           if (f.actT > 1.5 && n > (f.count || 0)) {
             f.count = n;
             const aimed = n % 2 === 0;
-            this.circle(aimed ? p.x + p.vx * 0.7 : this.R.range(-20, 20), aimed ? p.z + p.vz * 0.7 : this.R.range(-20, 20), 3.6, 1.35, 26, fire, { fx: 'meteor' });
+            this.circle(aimed ? p.x + p.vx * 0.7 : this.R.range(-32, 32), aimed ? p.z + p.vz * 0.7 : this.R.range(-32, 32), 3.6, 1.35, 26, fire, { fx: 'meteor' });
             if (n % 3 === 0) this.orb(f, 3.4, 0, 0, 22, 18, fire, { kind: 'fire', splash: 2.6 });
           }
         }
@@ -949,17 +1017,17 @@
         f.yaw = turn(f.yaw, c.want, 4, dt);
         f.windup = f.actT / 0.8;
         const n = Math.floor((f.actT - 0.8) / 0.34) + 1;
-        if (f.actT > 0.8 && n > (f.count || 0) && n <= (rage ? 6 : 4)) {
+        if (f.actT > 0.8 && n > (f.count || 0) && n <= (rage ? 10 : 7)) {
           f.count = n;
           this.orb(f, 4.6, (n % 3 - 1) * 0.09, 0, 21, 19, fire, { kind: 'fire', splash: 2.8 });
         }
-        if (f.actT > 3.1) this.end(f, rage ? 0.6 : 1.1);
+        if (f.actT > 4.3) this.end(f, rage ? 0.6 : 1.1);
       } else if (f.act === 'tail') {
         f.windup = f.actT / 1;
         f.sweep = Math.sin(f.actT * 5) * 0.8;
         if (f.actT > 1 && !f.done) {
           f.done = true;
-          this.hazards.push({ owner: 'e', shape: 'ring', x: f.x, y: c.ground, z: f.z, r: 1, max: 18, speed: 15, t: 0, delay: 0, dmg: 20, color: fire });
+          this.hazards.push({ owner: 'e', shape: 'ring', x: f.x, y: c.ground, z: f.z, r: 1, max: 32, speed: 17, t: 0, delay: 0, dmg: 20, color: fire });
           this.emit('quake', { x: f.x, y: c.ground, z: f.z });
         }
         if (f.actT > 2) this.end(f, 1);
@@ -968,7 +1036,7 @@
         if (f.actT > 0.5 && !f.done) {
           f.done = true;
           this.emit('roar', { big: true });
-          for (let i = 0; i < 9; i++) this.circle(p.x + this.R.range(-10, 10) * (i ? 1 : 0), p.z + this.R.range(-10, 10) * (i ? 1 : 0), 2.8, 1.3 + i * 0.1, 22, fire, { fx: 'meteor' });
+          for (let i = 0; i < 16; i++) this.circle(p.x + this.R.range(-10, 10) * (i ? 1 : 0), p.z + this.R.range(-10, 10) * (i ? 1 : 0), 2.8, 1.3 + i * 0.1, 22, fire, { fx: 'meteor' });
         }
         if (f.actT > 2) this.end(f, 1);
       } else {
@@ -1107,9 +1175,18 @@
     /* ---------- Entre les combats ---------- */
     boonChoices() {
       const pool = E.BOONS.filter((b) => this.boon(b.id) < b.max && (!b.rare || this.isBossRoom || this.R() < 0.25));
-      return this.R.shuffle(pool.slice()).slice(0, 3);
+      const picks = this.R.shuffle(pool.slice()).slice(0, 2);
+      // Une carte sur trois est un grimoire : un pouvoir différent de ceux déjà portés
+      const held = this.wands.map((w) => this.powerOf(w).id);
+      const free = Object.keys(E.POWERS).filter((id) => !held.includes(id));
+      return [...picks, E.boonById('g:' + this.R.shuffle(free)[0])];
     }
     addBoon(id) {
+      if (id.startsWith('g:')) {
+        this.grimoire[this.wand.id] = id.slice(2);
+        this.player.powerCd[this.wand.id] = 0;
+        return;
+      }
       this.boons[id] = this.boon(id) + 1;
       const p = this.player;
       if (id === 'vigueur') { p.maxHp += 30; p.hp += 30; }
@@ -1119,8 +1196,9 @@
       if (this.state !== 'cleared') return;
       if (id) this.addBoon(id);
       else this.heal(25);
-      if (this.isBossRoom) {
-        this.heal(this.player.maxHp * 0.3);
+      // Le marchand passe après le troisième combat et après chaque gardien
+      if (this.isBossRoom || this.room === 2) {
+        if (this.isBossRoom) this.heal(this.player.maxHp * 0.5);
         this.state = 'shop';
         this.stock = [
           { id: 'soin', name: 'Fiole de vie', desc: 'Rend la moitié de ta santé.', price: 45 },
@@ -1139,7 +1217,7 @@
       if (id === 'soin') this.heal(p.maxHp / 2);
       if (id === 'coeur') { p.maxHp += 25; p.hp += 25; }
       if (id === 'don') {
-        const b = this.boonChoices()[0];
+        const b = this.boonChoices().find((c) => !c.grimoire);
         if (b) { this.addBoon(b.id); item.got = b.name; }
       }
       return true;

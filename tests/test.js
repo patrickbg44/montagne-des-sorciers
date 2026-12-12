@@ -9,7 +9,7 @@ function play(wands, seed, god) {
   const dt = 1 / 30;
   const report = { rooms: [], maxVerts: 0, casts: 0, hurt: 0 };
   let roomStart = 0, slot = 0, key = '';
-  for (let i = 0; i < 30 * 60 * 40; i++) {
+  for (let i = 0; i < 30 * 60 * 90; i++) {
     const p = g.player;
     if (god) { p.hp = p.maxHp; p.mana = p.maxMana; }
     const foes = g.foes.filter((f) => !f.dead && f.born >= 0);
@@ -101,5 +101,24 @@ console.log('— Entrée du gardien');
   }
   assert.notStrictEqual(boss.act, 'intro');
   console.log('ok, sommets max', max);
+}
+console.log('— Grimoires et difficulté');
+{
+  for (const id of Object.keys(E.POWERS)) {
+    const g = new E.Game({ wands: ['noisetier'], seed: 9 });
+    g.grimoire.noisetier = id;
+    for (const k of ['sangsue', 'epines', 'celerite', 'fureur', 'eclatement', 'regain']) g.boons[k] = 1;
+    for (let i = 0; i < 30 * 6; i++) {
+      g.player.hp = g.player.maxHp;
+      g.update(1 / 30, { fwd: 0, strafe: 0, yaw: 0, pitch: 0, fire: true, power: i === 45 });
+      g.events.length = 0;
+      for (const f of g.foes) assert(Number.isFinite(f.hp + f.x), id);
+    }
+    assert((g.player.powerCd.noisetier || 0) > 0, 'pouvoir non lancé : ' + id);
+  }
+  const easy = new E.Game({ seed: 4 }), hard = new E.Game({ seed: 4, tier: 5 });
+  assert(hard.foes[0].maxHp > easy.foes[0].maxHp * 1.5);
+  assert(easy.boonChoices().some((c) => c.grimoire));
+  console.log('ok,', Object.keys(E.POWERS).length, 'pouvoirs,', E.BOONS.length, 'dons');
 }
 console.log('Tout va bien.');

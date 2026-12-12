@@ -281,7 +281,7 @@
         if (h.shape === 'ring') {
           for (let i = 0; i < 96; i++) {
             const a = (i / 96) * TAU, x = h.x + Math.cos(a) * h.r, z = h.z + Math.sin(a) * h.r;
-            if (Math.hypot(x, z) > 28) continue;
+            if (Math.hypot(x, z) > game.arena.radius + 2) continue;
             r.particle(x, game.arena.height(x, z) + 0.35, z, 0.55, c[0] * 3.5, c[1] * 3.5, c[2] * 3.5, 1, 0, 0);
           }
           continue;

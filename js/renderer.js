@@ -579,7 +579,7 @@
           this.shadowFor = this.mapMesh;
           const view = M.create(), proj = M.create(), s = this.sun;
           M.lookAt(view, s[0] * 70, s[1] * 70, s[2] * 70, 0, 0, 0);
-          M.ortho(proj, -42, 42, -42, 42, 1, 160);
+          M.ortho(proj, -54, 54, -54, 54, 1, 170);
           for (let i = 0; i < 3; i++) {
             M.mul(this.cascade[i], proj, view);
             this.shadowMats.set(this.cascade[i], i * 16);
