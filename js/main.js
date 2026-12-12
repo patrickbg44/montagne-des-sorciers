@@ -13,10 +13,17 @@
   try { Object.assign(meta, JSON.parse(localStorage.getItem(SAVE)) || {}); } catch (e) { /* sauvegarde illisible */ }
   const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(meta)); } catch (e) { /* stockage refusé */ } };
 
+  // L'aventure en cours, gardée à part pour pouvoir la reprendre
+  const RUN = SAVE + '-aventure';
+  let adventure = null;
+  try { adventure = JSON.parse(localStorage.getItem(RUN)); } catch (e) { /* sauvegarde illisible */ }
+  const writeAdventure = () => { try { localStorage.setItem(RUN, JSON.stringify(adventure)); } catch (e) { /* stockage refusé */ } };
+
   const canvas = $('game'), overlay = $('overlay'), ctx = overlay.getContext('2d');
   const audio = new E.Audio();
   const fx = new E.Fx();
   let software = false, renderer, textures, camp, run = null, mode = 'loading', arena = null, selected = meta.equipped[0], back = 'menu';
+  let parked = null, hudCache = '';
   let time = 0, last = 0, fpsFrames = 0, fpsTime = 0, announceT = 0, banked = 0, endT = 0;
   const cam = { x: 0, y: 4, z: 10, yaw: 0, pitch: 0, roll: 0, fov: 68 };
   const look = { yaw: 0, pitch: 0 };
@@ -26,13 +33,19 @@
 
   const SCREENS = ['menu', 'shop', 'help', 'options', 'pause', 'boon', 'merchant', 'end'];
   function show(name) {
+    for (const b of document.querySelectorAll('button[data-armed]')) { b.textContent = b.dataset.armed; delete b.dataset.armed; }
     for (const s of SCREENS) $(s).hidden = s !== name;
     $('hud').hidden = !run || name === 'menu' || name === 'shop';
   }
 
   /* ---------- Camp de base ---------- */
   function toCamp() {
+    // Une ascension encore vivante reste en mémoire, exactement où elle en est
+    if (run && run.state !== 'dead' && run.state !== 'won') parked = run;
     run = null;
+    mouseFire = mousePower = false;
+    endT = 0;
+    $('announce').classList.remove('show');
     fx.clear();
     mode = 'menu';
     back = 'menu';
@@ -43,6 +56,13 @@
     $('menu-best').textContent = meta.wins ? `Dragon vaincu ${meta.wins} fois` : meta.best ? `Record : ${E.ZONES[Math.min(3, Math.floor(meta.best / 3))].name}` : '';
     $('menu-wands').textContent = 'Baguettes emportées : ' + meta.equipped.map((id) => E.wand(id).name.replace('Baguette ', '')).join(' · ');
     $('menu-note').hidden = !software;
+    $('menu-continue').hidden = $('menu-resume').hidden = !adventure;
+    $('menu-run').textContent = adventure ? 'Nouvelle ascension' : 'Gravir la montagne';
+    $('menu-run').classList.toggle('big', !adventure);
+    if (adventure) {
+      const g = adventure.game, z = E.ZONES[g.zone];
+      $('menu-resume').textContent = z ? `Aventure en cours : ${z.name}, ${g.room >= z.rooms.length ? 'gardien' : 'combat ' + (g.room + 1) + ' sur ' + z.rooms.length}` : '';
+    }
     show('menu');
   }
   function setArena(a) {
@@ -89,8 +109,51 @@
   }
 
   /* ---------- Ascension ---------- */
+  function checkpoint() {
+    if (!run || run.state === 'dead' || run.state === 'won') return;
+    adventure = { banked, game: run.snapshot() };
+    writeAdventure();
+  }
+  function forget() {
+    adventure = parked = null;
+    try { localStorage.removeItem(RUN); } catch (e) { /* stockage refusé */ }
+  }
+  function continueRun() {
+    if (!adventure) return;
+    audio.unlock();
+    fx.clear();
+    keys.clear();
+    if (parked) run = parked;
+    else {
+      try {
+        run = new E.Game({ wands: adventure.game.wands, seed: adventure.game.seed, save: adventure.game });
+      } catch (e) {
+        console.error(e);
+        forget();
+        toCamp();
+        return;
+      }
+      banked = adventure.banked;
+    }
+    parked = null;
+    back = 'pause';
+    hudCache = '';
+    look.yaw = cam.yaw = run.player.yaw;
+    look.pitch = cam.pitch = run.player.pitch;
+    setArena(run.arena);
+    buildBelt();
+    audio.mood = run.isBossRoom ? 'boss' : 'fight';
+    if (run.state === 'cleared') openBoons();
+    else if (run.state === 'shop') { mode = 'overlay'; openMerchant(); }
+    else {
+      mode = 'play';
+      show(null);
+      lockMouse();
+    }
+  }
   function startRun(zone = 0) {
     audio.unlock();
+    forget();
     banked = 0;
     fx.clear();
     keys.clear();
@@ -114,6 +177,7 @@
     audio.mood = boss ? 'boss' : 'fight';
     meta.best = Math.max(meta.best, run.zone * 3 + run.room);
     save();
+    checkpoint();
   }
   function announce(title, sub, sec) {
     $('announce').innerHTML = `<strong>${title}</strong><span>${sub}</span>`;
@@ -125,6 +189,8 @@
     meta.crystals += run.souls - banked;
     banked = run.souls;
     save();
+    // Les cristaux déjà versés ne sont pas repayés après un rechargement
+    if (adventure) { adventure.banked = banked; writeAdventure(); }
   }
   function openBoons() {
     mode = 'overlay';
@@ -140,9 +206,11 @@
       box.appendChild(el);
     }
     show('boon');
+    checkpoint();
   }
   function openMerchant() {
     show('merchant');
+    checkpoint();
     $('merchant-gold').textContent = run.gold;
     const box = $('merchant-cards');
     box.innerHTML = '';
@@ -182,7 +250,7 @@
 
   /* ---------- Pause et souris ---------- */
   function pause() {
-    if (mode !== 'play') return;
+    if (mode !== 'play' || run.state === 'dead' || run.state === 'won') return;
     mode = 'paused';
     mouseFire = mousePower = false;
     keys.clear();
@@ -265,10 +333,17 @@
     if (b.dataset.boon) { run.chooseBoon(b.dataset.boon); audio.play('buy'); afterChoice(); return; }
     if (b.dataset.item) { if (run.buy(b.dataset.item)) audio.play('buy'); run.events.length = 0; openMerchant(); return; }
     audio.play('click');
+    // Perdre une aventure en cours demande un second clic
+    if ((act === 'abandon' || (act === 'run' && adventure)) && !b.dataset.armed) {
+      b.dataset.armed = b.textContent;
+      b.textContent = 'Confirmer : l’aventure sera perdue';
+      return;
+    }
     if (act === 'run') startRun();
+    else if (act === 'continue') continueRun();
     else if (act === 'shop') openShop();
     else if (act === 'camp') toCamp();
-    else if (act === 'abandon') { bank(); toCamp(); }
+    else if (act === 'abandon') { bank(); run = null; forget(); toCamp(); }
     else if (act === 'resume') resume();
     else if (act === 'skip') { run.chooseBoon(null); afterChoice(); }
     else if (act === 'climb') { run.next(); resumeRoom(); }
@@ -323,7 +398,6 @@
       return `<div class="slot"><kbd>${i + 1}</kbd><i class="dot" style="color:${color}"></i><span>${w.power.name}</span><u></u></div>`;
     }).join('');
   }
-  let hudCache = '';
   function updateHud() {
     const p = run.player;
     $('hp-fill').style.width = clamp((p.hp / p.maxHp) * 100, 0, 100) + '%';
@@ -424,7 +498,7 @@
         audio.event(ev);
         if (ev.type === 'hit') hitMark = 0.16;
         if (ev.type === 'hurt') { damageFlash = Math.min(1, 0.45 + ev.dmg / 40); fx.shake = Math.max(fx.shake, 0.35); }
-        if (ev.type === 'death' || ev.type === 'won') { endT = 2.4; announce(ev.type === 'won' ? 'Le dragon est tombé' : 'Tu es tombé', '', 2.4); }
+        if (ev.type === 'death' || ev.type === 'won') { forget(); endT = 2.4; announce(ev.type === 'won' ? 'Le dragon est tombé' : 'Tu es tombé', '', 2.4); }
       }
       run.events.length = 0;
       bank();
@@ -581,7 +655,7 @@
     get run() { return run; },
     get mode() { return mode; },
     get renderer() { return renderer; },
-    startRun, toCamp, openShop, pause, resume, look, frame,
+    startRun, continueRun, toCamp, openShop, pause, resume, look, frame,
   };
   boot();
 })(window);

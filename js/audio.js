@@ -150,6 +150,8 @@
     s_foecast() { this.tone(300, 520, 0.18, 0.08, 'sawtooth'); }
     s_breath() { this.hiss(0.5, 0.42, 700, 280, 0.6, 'lowpass', 0, 0.08); }
     s_quake() { this.tone(60, 24, 1.1, 0.5); this.hiss(0.9, 0.3, 260, 50, 0.8, 'lowpass'); }
+    s_rumble() { this.tone(48, 30, 0.35, 0.22); this.hiss(0.3, 0.14, 180, 60, 0.8, 'lowpass'); }
+    s_emerge() { this.tone(90, 22, 1.4, 0.5); this.hiss(1.2, 0.4, 900, 80, 0.8, 'lowpass'); }
     s_roar() {
       this.tone(150, 48, 1.7, 0.3, 'sawtooth');
       this.tone(158, 45, 1.7, 0.24, 'sawtooth', 0.02);

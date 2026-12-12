@@ -84,7 +84,32 @@
         x: 0, y: 0, z: 16, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, hp: 100, maxHp: 100, mana: 100, maxMana: 100, shield: 0,
         dashes: 2, dashCd: 0, dashT: 0, jumps: 0, ground: true, cur: 0, fireCd: 0, powerCd: {}, invuln: 0, aegis: 0, aegisT: 0, swapT: 0, castT: 9, walk: 0,
       };
+      const s = opts.save;
+      if (s) {
+        Object.assign(this, { zone: s.zone, room: s.room, boons: { ...s.boons }, gold: s.gold, souls: s.souls, kills: s.kills, time: s.time, revived: s.revived });
+        Object.assign(this.player, s.player, { powerCd: { ...s.player.powerCd }, cur: Math.min(s.player.cur, this.wands.length - 1) });
+      }
       this.startRoom();
+      if (s && s.state !== 'fight') {
+        // Combat déjà gagné : on revient directement au choix du don ou au marchand
+        this.state = s.state;
+        this.foes = [];
+        this.queue = [];
+        this.events = [];
+        if (s.choices) this.choices = s.choices.map((id) => E.BOONS.find((b) => b.id === id));
+        if (s.stock) this.stock = s.stock.map((i) => ({ ...i }));
+      }
+    }
+    // Point de sauvegarde : de quoi reconstruire l'ascension après avoir quitté la page
+    snapshot() {
+      const { hp, maxHp, mana, maxMana, cur, powerCd } = this.player;
+      return {
+        seed: this.seed, wands: this.wands.map((w) => w.id), zone: this.zone, room: this.room, state: this.state,
+        boons: { ...this.boons }, gold: this.gold, souls: this.souls, kills: this.kills, time: this.time, revived: this.revived,
+        player: { hp, maxHp, mana, maxMana, cur, powerCd: { ...powerCd } },
+        choices: this.state === 'cleared' ? this.choices.map((b) => b.id) : null,
+        stock: this.state === 'shop' ? this.stock.map((i) => ({ ...i })) : null,
+      };
     }
     boon(id) { return this.boons[id] || 0; }
     get wand() { return this.wands[this.player.cur]; }
@@ -147,7 +172,10 @@
       };
       if (type === 'dragon') { f.act = 'intro'; f.fly = 1; f.y += 14; }
       this.foes.push(f);
-      if (delay >= 0) this.emit('spawn', { x, y: f.y, z, boss: !!def.boss });
+      f.coat = zd.id;
+      // Le gardien de la forêt attend sous l'apparence d'un grand arbre : pas de portail violet
+      if (type === 'gardien') { f.act = 'intro'; f.born = 1; }
+      else if (delay >= 0) this.emit('spawn', { x, y: f.y, z, boss: !!def.boss });
       return f;
     }
 
@@ -532,6 +560,7 @@
       }
       f.born += dt;
       f.flash -= dt;
+      if (f.type === 'gardien' && f.act === 'intro') { this.gardienIntro(f, dt); return; }
       if (f.burn > 0) { f.burn -= dt; this.damage(f, f.burnDps * dt, { dot: true }); }
       if (f.poison > 0) { f.poison -= dt; this.damage(f, f.poisonDps * dt, { dot: true }); }
       if (f.dead) return;
@@ -689,6 +718,22 @@
       }
       this.chase(f, c, f.def.speed, 2.4);
       if (f.cd <= 0 && c.dist < 5) { this.start(f, 'slam'); this.slam(f, 4.2, f.def.dmg, [1, 0.45, 0.1]); }
+    }
+    // L'arbre : la terre tremble, la pierre éclate, le gardien en sort. Invulnérable et immobile.
+    gardienIntro(f, dt) {
+      const before = f.actT;
+      f.actT += dt;
+      f.t += dt;
+      const passed = (t) => before < t && f.actT >= t;
+      const at = { x: f.x, y: f.y, z: f.z };
+      // Secousses de plus en plus fortes, puis le calme après la sortie
+      if (f.actT < 4.6 && Math.floor(f.actT / 0.2) > Math.floor(before / 0.2)) {
+        this.emit('rumble', { ...at, k: 0.3 + 0.55 * smooth(0.2, 2.6, f.actT) });
+      }
+      if (passed(0.3) || passed(1.6)) this.emit('quake', at);
+      if (passed(2.6)) { this.emit('quake', at); this.emit('emerge', at); }
+      if (passed(4.5)) this.emit('roar', { big: true });
+      if (f.actT >= 6) this.end(f, 0.8);
     }
     ai_gardien(f, dt, c) {
       const rage = f.hp < f.maxHp * 0.5;

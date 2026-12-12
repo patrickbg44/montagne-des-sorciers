@@ -64,4 +64,42 @@ for (const wands of [['noisetier'], ['braise', 'givre'], ['foudre', 'ombre', 'ph
   const r = play(wands, 7, false);
   console.log(wands.join('+'), r.state, 'à', r.where, r.time + 's', 'cristaux', r.souls, 'dégâts reçus', Math.round(r.hurt));
 }
+console.log('— Reprise après rechargement');
+{
+  const reload = (g) => { const s = JSON.parse(JSON.stringify(g.snapshot())); return new E.Game({ wands: s.wands, seed: s.seed, save: s }); };
+  const same = (a, b) => assert.deepStrictEqual(b.snapshot(), a.snapshot());
+  const g = new E.Game({ wands: ['braise', 'givre'], seed: 5 });
+  g.gold = 500; g.player.hp = 61; g.player.cur = 1;
+  same(g, reload(g));
+  g.state = 'cleared'; g.choices = g.boonChoices();
+  same(g, reload(g));
+  g.room = g.zoneDef.rooms.length; g.chooseBoon(null);
+  assert.strictEqual(g.state, 'shop');
+  g.buy('coeur');
+  const r = reload(g);
+  same(g, r);
+  assert.strictEqual(r.foes.length, 0);
+  r.next();
+  assert.strictEqual(r.zone, 1);
+  console.log('ok');
+}
+console.log('— Entrée du gardien');
+{
+  const g = new E.Game({ wands: ['noisetier'], seed: 3 });
+  g.state = 'cleared'; g.room = g.zoneDef.rooms.length - 1; g.next();
+  const boss = g.foes[0], skin = new E.Skin(150000);
+  assert.strictEqual(boss.act, 'intro');
+  let max = 0;
+  for (let i = 0; i < 30 * 7; i++) {
+    if (i < 30 * 5) assert.strictEqual(g.damage(boss, 50), 0, 'invulnérable pendant l’entrée');
+    g.update(1 / 30, { fwd: 0, strafe: 0, yaw: 0, pitch: 0 });
+    g.events.length = 0;
+    skin.reset();
+    E.View.drawFoe(skin, boss, 0);
+    max = Math.max(max, skin.n);
+    for (let k = 0; k < skin.n * 14; k++) assert(Number.isFinite(skin.data[k]));
+  }
+  assert.notStrictEqual(boss.act, 'intro');
+  console.log('ok, sommets max', max);
+}
 console.log('Tout va bien.');

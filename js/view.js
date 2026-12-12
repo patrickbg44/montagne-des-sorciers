@@ -22,8 +22,17 @@
     for (const sd of [1, -1]) s.ellipsoid([x * sd, y, z], [r, r, r], 7, 5, glow(color, k));
   }
 
+  // Pelage des loups selon le lieu : [corps, crinière et pattes]
+  const COATS = {
+    foret: [[0.085, 0.08, 0.034], [0.032, 0.036, 0.014]], // mousse et terre
+    col: [[0.55, 0.6, 0.68], [0.26, 0.3, 0.38]], // neige
+    ruines: [[0.23, 0.165, 0.105], [0.095, 0.065, 0.042]], // vieille pierre ocre
+    sommet: [[0.035, 0.024, 0.022], [0.22, 0.04, 0.008]], // cendre et braise
+  };
+
   function wolf(s, f) {
-    const fur = shade(f, [0.085, 0.078, 0.082], T.cloth), dark = shade(f, [0.035, 0.03, 0.033], T.cloth);
+    const [coat, mane] = COATS[f.coat] || COATS.foret;
+    const fur = shade(f, coat, T.cloth), dark = shade(f, mane, T.cloth);
     const run = clamp(f.speed / 6, 0, 1), ph = f.t * 13;
     const crouch = f.act === 'crouch' ? Math.min(1, f.windup) * 0.22 : 0;
     const bob = Math.abs(Math.sin(ph)) * 0.08 * run - crouch;
@@ -38,7 +47,7 @@
       const a = i * 2.399963, cx = Math.cos(a), cy = Math.sin(a);
       const len = 0.07 + 0.07 * ((i * 0.7548776) % 1), tone = 0.55 + 1.3 * ((i * 0.5698402) % 1) * (cy > 0 ? 1 : 1.6);
       const root = [cx * r, y + cy * r, z], side = [-cy * 0.016, cx * 0.016, 0];
-      const col = [fur.col[0] * tone, fur.col[1] * tone, fur.col[2] * tone];
+      const col = [Math.min(0.85, fur.col[0] * tone), Math.min(0.85, fur.col[1] * tone), Math.min(0.85, fur.col[2] * tone)];
       s.tri([root[0] - side[0], root[1] - side[1], root[2]], [root[0] + side[0], root[1] + side[1], root[2]], [cx * (r + len * 0.45), y + cy * (r + len * 0.45), z + len], { col, mat: -1, emit: 0, rough: 0.85 });
     }
     // Crinière hérissée
@@ -192,6 +201,73 @@
     s.tube([[0, -0.28, 0.4, 0.08], [0, -0.45, 0.72, 0.05], [Math.sin(f.t * 2) * 0.2, -0.4, 1.0, 0.012]], 7, stone);
   }
 
+  // Entrée en scène du gardien : un grand arbre enraciné dans la roche, qui se brise pour le laisser sortir
+  function ancientTree(s, f) {
+    const t = f.actT, lite = E.World.lite;
+    const rnd = (i) => (((Math.sin(i * 127.1 + 31.7) * 43758.5453) % 1) + 1) % 1;
+    const shake = smooth(0.3, 2.6, t) * (1 - smooth(3.8, 4.8, t));
+    const burst = Math.max(0, t - 2.6), split = smooth(2.6, 4.4, t), gone = smooth(4.2, 5.6, t);
+
+    // L'arbre tremble, bascule en arrière et s'enfonce
+    if (gone < 0.99) {
+      const bark = shade(f, [0.17, 0.11, 0.065], T.bark), core = shade(f, [0.022, 0.06, 0.012], T.forest), leaf = shade(f, [0.085, 0.19, 0.035], T.forest);
+      s.push().translate(Math.sin(t * 47) * 0.09 * shake, -gone * 3.5, split * 2.6).rotX(split * 1.35).rotZ(Math.sin(t * 31) * 0.025 * shake).scale(1 - gone * 0.9);
+      s.tube([[0, 0, 0, 1.5], [0.05, 1.1, 0, 1.05], [-0.12, 3, 0.05, 0.88], [0.1, 5.2, -0.05, 0.72], [0, 7.2, 0.05, 0.5], [0.06, 9.4, 0, 0.16]], 16, bark);
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * TAU + 0.4, c = Math.cos(a), n = Math.sin(a);
+        s.tube([[c * 0.7, 1.1, n * 0.7, 0.42], [c * 1.7, 0.4, n * 1.7, 0.27], [c * 3, 0.02, n * 3, 0.04]], 8, bark);
+      }
+      const crown = [[0, 10.3, 0, 1.9]];
+      for (let i = 0; i < 9; i++) {
+        const a = i * 2.399963, c = Math.cos(a), n = Math.sin(a), h = 5 + i * 0.45, reach = 3.3 - i * 0.2;
+        const end = [c * reach, h + 1.5, n * reach];
+        s.tube([[c * 0.4, h, n * 0.4, 0.34], [c * reach * 0.55, h + 0.6, n * reach * 0.55, 0.19], [...end, 0.05]], 8, bark);
+        crown.push([...end, 1.45 - i * 0.045]);
+      }
+      const leaves = lite ? 45 : 170, sway = Math.sin(t * 23) * 0.06 * shake;
+      crown.forEach(([x, y, z, r], j) => {
+        s.ellipsoid([x + sway, y, z], [r * 0.72, r * 0.55, r * 0.72], 9, 7, { ...core, noise: 0.3 });
+        for (let i = 0; i < leaves; i++) {
+          const u = 1 - 2 * rnd(i + j * 211), a = i * 2.399963 + j, q = Math.sqrt(1 - u * u), d = r * (0.72 + 0.45 * rnd(i * 7 + j));
+          const p = [x + Math.cos(a) * q * d + sway, y + u * d * 0.75, z + Math.sin(a) * q * d];
+          const w = 0.15 + 0.12 * rnd(i * 3 + j), b = [p[0] + Math.cos(a * 3) * w, p[1] - w, p[2] + Math.sin(a * 3) * w], c = [p[0] - Math.sin(a * 3) * w, p[1] + w * 0.6, p[2] + Math.cos(a * 3) * w];
+          s.tri(p, b, c, leaf);
+          s.tri(p, c, b, leaf);
+        }
+      });
+      s.pop();
+    }
+
+    // Le socle de pierre éclate en blocs qui retombent puis s'enfouissent
+    const stone = shade(f, [0.24, 0.23, 0.21], T.rock), moss = shade(f, [0.11, 0.17, 0.045], T.forest);
+    const buried = smooth(4.8, 6, t);
+    for (let i = 0; i < 20; i++) {
+      const a = i * 2.399963, ring = i < 12 ? 2 : 1.15, size = (i < 12 ? 0.85 : 0.7) * (0.75 + rnd(i) * 0.6);
+      const out = ring + burst * (1.6 + rnd(i + 40) * 2.4) * (burst < 1.3 ? 1 : 1.3 / burst);
+      const start = i < 12 ? 0.45 : 1.35;
+      const y = Math.max(size * 0.35, start + (4 + rnd(i + 80) * 6) * burst - 9 * burst * burst) - buried * 2;
+      const j = Math.sin(t * 39 + i * 2) * 0.07 * shake;
+      s.ellipsoid([Math.cos(a) * out + j, y, Math.sin(a) * out], [size, size * 0.75, size * 0.9], 9, 7, { ...(i % 4 ? stone : moss), noise: 0.2 });
+    }
+    // Des fissures vertes s'ouvrent dans la roche avant l'explosion
+    const crack = smooth(0.6, 2.5, t) * (1 - smooth(2.6, 2.9, t));
+    if (crack > 0.01) {
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * TAU + 0.2, m = a + Math.sin(i * 5) * 0.3, reach = 1.2 + 2.6 * crack;
+        const mid = [Math.cos(m) * reach * 0.7, 1, Math.sin(m) * reach * 0.7], light = glow([0.45, 1, 0.2], 1 + crack * 4);
+        s.limb([Math.cos(a) * 1.2, 1.9, Math.sin(a) * 1.2], mid, 0.07 * crack, 0.05 * crack, 5, light);
+        s.limb(mid, [Math.cos(a) * (reach + 0.6), 0.08, Math.sin(a) * (reach + 0.6)], 0.05 * crack, 0.012, 5, light);
+      }
+    }
+
+    // Le gardien monte hors de la pierre
+    if (t > 2.6) {
+      s.push().translate(Math.sin(t * 43) * 0.05 * shake, -(1 - smooth(2.6, 4.4, t)) * 7, 0);
+      golem(s, f, true);
+      s.pop();
+    }
+  }
+
   function golem(s, f, forest) {
     const k = f.def.size || 1;
     s.scale(k);
@@ -199,7 +275,8 @@
     const moss = shade(f, [0.11, 0.17, 0.045], T.forest), core = forest ? [0.45, 1, 0.2] : [1, 0.36, 0.05];
     const walk = clamp(f.speed / 2.4, 0, 1), ph = f.t * 5;
     let raise = 0;
-    if (f.act === 'slam') raise = f.actT < 1.1 ? smooth(0, 0.9, f.actT) : 1 - smooth(1.1, 1.22, f.actT) * 1.35;
+    if (f.act === 'intro') raise = smooth(4.2, 4.7, f.actT) * (1 - smooth(5.4, 6, f.actT));
+    else if (f.act === 'slam') raise = f.actT < 1.1 ? smooth(0, 0.9, f.actT) : 1 - smooth(1.1, 1.22, f.actT) * 1.35;
     else if (f.act) raise = smooth(0, 0.8, f.actT) * 0.8;
     s.translate(0, Math.abs(Math.sin(ph)) * 0.09 * walk, 0);
     const rock = (c, r, o = body) => s.ellipsoid(c, r, 12, 9, { ...o, noise: 0.14 });
@@ -313,7 +390,7 @@
 
   const DRAW = {
     loup: wolf, sorcier: wizard, givreuse: wizard, archimage: wizard, gargouille: gargoyle, dragon,
-    golem: (s, f) => golem(s, f, false), gardien: (s, f) => golem(s, f, true),
+    golem: (s, f) => golem(s, f, false), gardien: (s, f) => (f.act === 'intro' ? ancientTree(s, f) : golem(s, f, true)),
   };
 
   function drawFoe(s, f, ground) {

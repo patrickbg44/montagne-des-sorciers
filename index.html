@@ -32,7 +32,9 @@
     <h1>La Montagne<br>des Sorciers</h1>
     <p class="lead">Quatre étages, trois gardiens. Tout en haut, le dragon Ignarok dort sur son trésor.</p>
     <p class="purse-line"><span class="soul" id="menu-souls"></span><span id="menu-best"></span></p>
-    <button class="big" data-act="run">Gravir la montagne</button>
+    <p class="equipped" id="menu-resume" hidden></p>
+    <button class="big" data-act="continue" id="menu-continue" hidden>Reprendre l’aventure</button>
+    <button class="big" data-act="run" id="menu-run">Gravir la montagne</button>
     <button data-act="shop">Boutique de baguettes</button>
     <button data-act="help">Commandes</button>
     <button data-act="options">Options</button>
@@ -93,7 +95,8 @@
     <button class="big" data-act="resume">Reprendre</button>
     <button data-act="help">Commandes</button>
     <button data-act="options">Options</button>
-    <button data-act="abandon">Redescendre au camp</button>
+    <button data-act="camp">Retourner au camp</button>
+    <button data-act="abandon">Abandonner l’ascension</button>
   </div>
 </section>
 
@@ -103,6 +106,7 @@
     <p class="lead">Choisis-en un. Il te suit jusqu’à la fin de l’ascension.</p>
     <div id="boon-cards"></div>
     <button data-act="skip">Aucun (+25 vie)</button>
+    <button data-act="camp">Retourner au camp</button>
   </div>
 </section>
 
@@ -112,6 +116,7 @@
     <p class="lead">Ton or ne redescendra pas avec toi. <span class="gold" id="merchant-gold"></span></p>
     <div id="merchant-cards"></div>
     <button class="big" data-act="climb">Continuer l’ascension</button>
+    <button data-act="camp">Retourner au camp</button>
   </div>
 </section>
 

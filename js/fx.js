@@ -130,6 +130,21 @@
       } else if (ev.type === 'quake') {
         this.smoke(ev.x, ev.y, ev.z, 5, [0.09, 0.07, 0.055], 22);
         this.shake = 1;
+      } else if (ev.type === 'rumble') {
+        this.shake = Math.max(this.shake, ev.k);
+        for (let i = 0; i < 3; i++) {
+          const a = Math.random() * TAU, d = rand(1.5, 5), x = ev.x + Math.cos(a) * d, z = ev.z + Math.sin(a) * d;
+          this.smoke(x, ev.y, z, 1.2, [0.09, 0.07, 0.055], 2);
+          this.burst(x, ev.y + 0.2, z, [0.16, 0.13, 0.1], 3, 2.5, { up: 3, grav: 12, type: 1, size: 0.1, grow: 0 });
+          // Feuilles arrachées à la couronne
+          this.add({ x: ev.x + rand(-4, 4), y: ev.y + rand(5, 10), z: ev.z + rand(-4, 4), vx: rand(-1, 1), vy: rand(-2.5, -1), vz: rand(-1, 1), color: [0.12, 0.3, 0.05], size: 0.09, life: 2.6, type: 1, a: 1 });
+        }
+      } else if (ev.type === 'emerge') {
+        this.smoke(ev.x, ev.y + 1, ev.z, 6, [0.1, 0.08, 0.06], 34);
+        this.burst(ev.x, ev.y + 1, ev.z, [0.2, 0.17, 0.13], 90, 11, { up: 5, grav: 14, type: 1, size: 0.18, grow: 0, life: 1.4 });
+        this.burst(ev.x, ev.y + 2, ev.z, [1.4, 4, 0.6], 70, 8, { grav: -1, life: 1.2 });
+        this.flash(ev.x, ev.y + 3, ev.z, [0.45, 1, 0.2], 30, 20, 1);
+        this.mark(ev.x, ev.y, ev.z, 6, [1, 2.4, 0.5], 2);
       } else if (ev.type === 'roar') {
         this.shake = Math.max(this.shake, ev.big ? 0.8 : 0.35);
       } else if (ev.type === 'heal') {
